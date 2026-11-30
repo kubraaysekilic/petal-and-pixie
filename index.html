@@ -1,10 +1,196 @@
 <!doctype html>
-<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#eee9d9"><meta name="description" content="Perilerin çiçek dükkânında, piksel piksel küçük mutluluklar. Ücretsiz cozy bahçe ve buket oyunu."><title>Petal & Pixie · Peri Çiçekçisi</title><link rel="icon" href="assets/rose.svg" type="image/svg+xml"><link rel="stylesheet" href="style.css"></head>
-<body><div class="shell"><header><a class="brand" href="./" aria-label="Petal and Pixie ana sayfa"><img src="assets/rose.svg" alt=""><span>petal <i>&</i> pixie</span></a><div class="header-right"><button id="sound" class="round" aria-pressed="false" aria-label="Sesi aç">♫</button><button id="help" class="round" aria-label="Nasıl oynanır">?</button></div></header>
-<main><section class="game-top"><div><h1>Çiçek dükkânım</h1></div><div class="wallet"><span><small>GÜN</small><b id="day">01</b></span><span><small>ALTIN YAPRAK</small><b id="coins">12</b></span><span><small>MUTLU MİSAFİR</small><b id="total">0</b></span></div></section>
-<div class="play-layout"><section class="world" aria-label="Peri çiçekçisi ve bahçe"><div class="scene-label"><span class="live-dot"></span> ÇİY VADİSİ </div><canvas id="world" width="640" height="360" aria-label="Piksel ormanında çiçek dükkânı, periler ve altı çiçek tarhı. Altındaki düğmelerle bahçeyi yönetebilirsin." role="img"></canvas><div class="scene-foot"><span id="save-status"></span></div></section>
-<aside class="order card"><div class="card-label">SİPARİŞ <span id="order-number">1 / 3</span></div><div class="visitor"><canvas id="portrait" width="48" height="48" aria-hidden="true"></canvas><div><h2 id="customer">Luna</h2></div><span class="heart">♡</span></div><div class="recipe-label"></div><div id="recipe" class="recipe"></div><div class="ribbon"><span>Ödül</span><b id="reward">18 yaprak</b></div><div class="bouquet" id="bouquet" aria-label="Hazırladığın buket"></div><div class="order-actions"><button id="clear" class="secondary">Buketi çöz</button><button id="deliver" class="primary">Buketi sun ↗</button></div><p class="mini" id="order-hint"></p><button id="next" class="primary" hidden>Sonraki gün →</button></aside></div>
-<div class="workbench"><section class="card garden"><div class="section-head"><div><h2>Bahçe</h2></div><span class="badge">Tohumlar ücretsiz</span></div><div class="seed-picker" id="seeds" aria-label="Ekeceğin çiçeği seç"></div><div class="beds" id="beds"></div></section><section class="card shelf"><div class="section-head"><div><h2>Çiçek rafı</h2></div><span id="bouquet-count" class="badge">0 / 3 çiçek</span></div><div class="flowers" id="flowers"></div></section></div>
-<div class="bottom"><div class="upgrade"><span class="star">✧</span><div><b id="upgrade-title">Peri tozu</b><p id="upgrade-copy">Daha hızlı büyüme, her hasatta 2 çiçek.</p></div><button id="upgrade" class="secondary">35 yaprak · Geliştir</button></div></div><div id="toast" role="status" aria-live="polite">Hoş geldin, küçük çiçekçi. Luna seni bekliyor!</div></main><footer><span>petal & pixie</span><button id="reset">Yeni oyun</button></footer></div>
-<dialog id="help-dialog"><span class="eyebrow">PETAL & PIXIE'YE HOŞ GELDİN</span><h2>Nasıl oynanır?</h2><ol><li><b>Yetiştir:</b> Çiçek seç, boş tarha ek. Aynı tarha tekrar dokunarak sula. 8–12 saniye sonra topla.</li><li><b>Hazırla:</b> Müşterinin istediği renkleri raftan seç. Yanlış seçersen “Buketi çöz” ile hepsini geri al.</li><li><b>Paylaş:</b> Doğru buketi sun, altın yaprak kazan. Üç siparişten sonra yeni güne geç.</li><li><b>Büyüt:</b> Peri tozuyla daha hızlı ve bol çiçek yetiştir.</li></ol><p class="mini">Klavye: Tab ile ilerle, Enter / Boşluk ile seç. İlerleme bu tarayıcıda saklanır. Ses isteğe bağlıdır.</p><button class="primary" id="close-help">Bahçeme dön ✧</button></dialog>
-<dialog id="reset-dialog"><h2>Yeni oyun?</h2><p>Bu tarayıcıdaki gün, yapraklar ve bahçe ilerlemen sıfırlanacak.</p><div class="order-actions"><button class="secondary" id="cancel-reset">Bahçemi koru</button><button class="primary" id="confirm-reset">Yeniden başla</button></div></dialog><script type="module" src="src/main.js"></script></body></html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#496354" />
+    <meta
+      name="description"
+      content="Petal & Pixie: peri çiçekçisi, bahçe, atölye ve koleksiyon oyunu."
+    />
+    <title>Petal & Pixie</title>
+    <link rel="icon" href="assets/rose.svg" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="./"
+        ><img src="assets/rose.svg" alt="" />petal <i>&</i> pixie</a
+      >
+      <div class="hud" id="hud"></div>
+      <div class="utilities">
+        <button
+          id="audio"
+          class="icon-button"
+          aria-label="Sesi aç"
+          aria-pressed="false"
+        >
+          ♫</button
+        ><button id="help" class="icon-button" aria-label="Nasıl oynanır">
+          ?</button
+        ><button id="settings" class="icon-button" aria-label="Kayıt ayarları">
+          ⚙
+        </button>
+      </div>
+    </header>
+    <nav class="tabs" aria-label="Oyun ekranları">
+      <button data-view="garden" aria-current="page">✿ Bahçe</button
+      ><button data-view="market">♧ Pazar</button
+      ><button data-view="fairies">♔ Periler</button
+      ><button data-view="workshop">⚗ Atölye</button
+      ><button data-view="journal">
+        ☷ Defter <span id="quest-count"></span>
+      </button>
+    </nav>
+    <main id="main">
+      <section id="garden-view" class="view">
+        <div class="garden-layout">
+          <div class="garden-left">
+            <div class="scene-frame">
+              <div class="scene-toolbar">
+                <span>Çiy Vadisi</span
+                ><button id="weather-label" class="weather-button"></button
+                ><button id="end-day" class="small">Günü bitir</button>
+              </div>
+              <canvas
+                id="world"
+                width="640"
+                height="360"
+                role="img"
+                aria-label="Çiçek dükkânı ve bahçe. Tarhları aşağıdaki düğmelerle yönetebilirsin."
+              ></canvas>
+              <div class="scene-actions">
+                <button id="forage">♧ Ormana çık</button
+                ><button id="visitor-event">✉ Gezgin</button
+                ><button id="honey">♢ Balı topla</button
+                ><button id="pet">♡ Fındık</button>
+              </div>
+            </div>
+            <div class="plant-toolbar">
+              <div>
+                <h2>Tarhlar</h2>
+                <span id="plant-tip" class="muted"></span>
+              </div>
+              <div class="garden-tools">
+                <span id="water-count"></span
+                ><button id="refill" class="small">Suyu doldur</button
+                ><button id="water-all" class="small">Hepsini sula</button
+                ><button id="harvest-all" class="small">Hepsini topla</button>
+              </div>
+            </div>
+            <div class="seed-tray" id="seed-tray"></div>
+            <div id="plots" class="plots"></div>
+            <div class="inventory-heading">
+              <h2>Çiçek rafı</h2>
+              <label
+                ><input id="star-stock" type="checkbox" /> ★ Kaliteli</label
+              >
+            </div>
+            <div class="inventory" id="inventory"></div>
+          </div>
+          <aside class="garden-right">
+            <section class="player-card" id="player-card"></section>
+            <section class="orders-panel">
+              <div class="panel-heading">
+                <h2>Siparişler</h2>
+                <span id="day-progress" class="tag"></span>
+              </div>
+              <div id="order-list" class="order-list"></div>
+              <div id="order-detail" class="order-detail"></div>
+              <div id="bouquet" class="bouquet" aria-label="Buket"></div>
+              <div class="two-actions">
+                <button id="clear-bouquet" class="secondary">Buketi çöz</button
+                ><button id="deliver" class="primary">Teslim et</button>
+              </div>
+            </section>
+            <section class="goal-card" id="chapter-card"></section>
+          </aside>
+        </div>
+      </section>
+      <section id="market-view" class="view" hidden>
+        <div class="view-heading">
+          <div><h1>Pazar</h1></div>
+          <div class="pills" id="market-tabs">
+            <button data-market="seeds" aria-pressed="true">Tohumlar</button
+            ><button data-market="species">Yeni türler</button
+            ><button data-market="upgrades">Geliştirmeler</button
+            ><button data-market="decor">Dekor & yardımcılar</button>
+          </div>
+        </div>
+        <div id="market-content" class="shop-grid"></div>
+      </section>
+      <section id="fairies-view" class="view" hidden>
+        <div class="view-heading">
+          <div><h1>Periler</h1></div>
+          <span id="fairy-count" class="tag"></span>
+        </div>
+        <div id="fairy-grid" class="fairy-grid"></div>
+      </section>
+      <section id="workshop-view" class="view" hidden>
+        <div class="view-heading">
+          <div><h1>Atölye</h1></div>
+          <span id="nectar-count" class="tag"></span>
+        </div>
+        <div class="workshop-layout">
+          <div>
+            <div class="craft-source">
+              <label for="craft-flower">Kullanılacak çiçek</label
+              ><select id="craft-flower"></select
+              ><span class="muted">Yalnızca normal çiçekler kullanılır.</span>
+            </div>
+            <div id="craft-grid" class="shop-grid compact"></div>
+          </div>
+          <section class="card">
+            <h2>Ürün rafı</h2>
+            <div id="products"></div>
+            <h2>Çiçek satışı</h2>
+            <div id="sell-flowers"></div>
+          </section>
+        </div>
+      </section>
+      <section id="journal-view" class="view" hidden>
+        <div class="view-heading">
+          <div><h1>Bahçe defteri</h1></div>
+          <span id="collection-count" class="tag"></span>
+        </div>
+        <div class="journal-columns">
+          <section class="card">
+            <h2>Günlük işler</h2>
+            <div id="daily-quests"></div>
+          </section>
+          <section class="card">
+            <h2>Rozetler</h2>
+            <div id="achievements"></div>
+          </section>
+          <section class="card">
+            <h2>Dostluklar</h2>
+            <div id="friendships"></div>
+          </section>
+        </div>
+        <section class="card collection">
+          <h2>Çiçek albümü</h2>
+          <div id="album" class="album"></div>
+        </section>
+        <details class="card">
+          <summary>Günlük</summary>
+          <ol id="game-log"></ol>
+        </details>
+      </section>
+    </main>
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+    <div id="storage-warning" class="storage-warning" hidden>
+      Kayıt yapılamıyor. Ayarlardan yedek indir.
+    </div>
+    <dialog id="dialog">
+      <button
+        class="dialog-close"
+        id="close-dialog"
+        aria-label="Pencereyi kapat"
+      >
+        ×
+      </button>
+      <div id="dialog-content"></div>
+    </dialog>
+    <script type="module" src="src/main.js"></script>
+  </body>
+</html>

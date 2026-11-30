@@ -1,5 +1,11 @@
 {
-  "name": "petal-and-pixie", "version": "1.0.0", "private": true,
-  "type": "module", "description": "A cozy pixel-art fairy flower shop",
-  "scripts": {"test": "node --test", "start": "python -m http.server 5175 --bind 127.0.0.1"}
+  "name": "petal-and-pixie",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "A cozy fairy florist game with growing, crafting, characters and shop progression",
+  "scripts": {
+    "test": "node --test",
+    "start": "python -m http.server 5175 --bind 127.0.0.1"
+  }
 }
