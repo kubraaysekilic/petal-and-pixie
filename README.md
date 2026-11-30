@@ -1,8 +1,14 @@
 # Petal & Pixie
 
-A cozy flower-shop game with a Turkish interface. Start with Mira, four garden beds and eight chamomile seeds. Grow flowers, fulfil bouquets, earn leaves, and choose how to expand your garden.
+A cozy flower-shop game with a Turkish interface. Start with Odette, four garden beds and eight chamomile seeds. Grow flowers, fulfil bouquets, earn leaves, and choose how to expand your garden.
 
 ![The running game](docs/screenshot.jpg)
+
+## Windows app
+
+[Download Petal-and-Pixie.exe](https://github.com/kubraaysekilic/petal-and-pixie/raw/refs/heads/main/downloads/Petal-and-Pixie.exe) — a single 64-bit Windows executable, about 4.5 MB. Double-click it to play in its own window; no Python, terminal or local server is needed. Uses .NET Framework 4.8 and the installed WebView2 Runtime. All game assets are embedded.
+
+Keep the `PetalPixie-data` folder beside the EXE to preserve saves. Browser saves can be transferred through the in-game JSON backup controls. See [Windows instructions and build source](docs/WINDOWS.md).
 
 ## Play locally
 
@@ -19,7 +25,7 @@ Open **http://127.0.0.1:5175/**. ES modules require HTTP, so opening `index.html
 ## Growing the shop
 
 - **19 flowers:** each has its own seed cost, growth time, sale value and colour family. Buy a species once, then replenish its consumable seeds.
-- **10 playable fairies:** Mira is available at the start. Every purchased fairy includes a signature flower and five seeds, a passive bonus and a daily ability. Switching characters is free; the ability allowance is shared across characters.
+- **10 playable fairies:** Odette is available at the start. Every purchased fairy includes a signature flower and five seeds, a passive bonus and a daily ability. Switching characters is free; the ability allowance is shared across characters.
 - **Bouquets:** three customers are available at a time. Match exact recipes, colour requests or three-species arrangements. Later premium orders require at least one starred flower. Regular customers leave larger tips.
 - **Garden care:** plant, water and harvest. Care after 35% growth guarantees starred flowers; fertilizer improves quality and yield, while potions finish growth immediately. Every fifth harvest of a species also earns stars.
 - **Progression:** unlock up to eight beds, improve watering, soil, the shop sign, the beehive and the well. Six chapters, six achievements, daily tasks and a flower album track progress.
@@ -33,11 +39,13 @@ Open **http://127.0.0.1:5175/**. ES modules require HTTP, so opening `index.html
 
 ## Controls
 
-1. In **Bahçe**, select a seed, click an empty bed and water it. Harvest with the bed button or **Hepsini topla**. The beds drawn in the scene also accept clicks.
+1. In **Bahçe**, click a garden bed **inside the scene**. Its menu offers seeds and planting, watering, care, fertilizer, potions or harvest according to its current state. Click a locked bed to buy the next expansion. The watering-can button beside the weather opens refill, water-all and harvest-all controls.
 2. Choose a customer. Click flowers on the shelf to fill the bouquet. **★ Kaliteli** switches to quality stock. **Buketi çöz** returns every reserved flower; **Teslim et** activates only for a matching order.
 3. Spend leaves in **Pazar**, choose a purchased character in **Periler**, and make or sell items in **Atölye**.
 4. Collect task and achievement rewards from **Defter**. After four deliveries, end the day whenever you are ready. You can keep playing the same day; flowers never wilt and customers never abandon orders.
 5. The question mark opens gameplay help. Click the weather to see its effect. Sound is optional and starts only after a click.
+
+![Contextual garden bed menu](docs/plot-menu.jpg)
 
 ![Flower market](docs/flower-market.jpg)
 
@@ -57,9 +65,14 @@ src/game.js       Pure gameplay rules, economy and save migration/validation
 src/main.js       UI, local saves, dialogs, audio and interactions
 src/art.js        Canvas woodland, weather, beds and purchased decorations
 src/icons.js      Source-native pixel item icons
-assets/           Supplied fairy portraits and flower guide; original SVG icons
+src/sprites.js    Shared transparent atlas rendering for UI and Canvas
+src/sprite-data.js Sprite viewports; stable IDs preserve existing saves
+assets/pixel/     Original fairy and flower atlases
+assets/           Source-native SVG icons
 tests/            Node built-in gameplay test suite
 docs/             Screenshots from the running app and verification notes
+desktop/          C# WinForms/WebView2 host and pinned SDK build script
+downloads/        Tested Windows executable and SHA-256 checksum
 ```
 
 Node.js 22 or newer is needed only for tests:
@@ -74,7 +87,9 @@ The layout adapts to narrow screens. Native buttons support keyboard play, visib
 
 ## Artwork
 
-The ten fairy portraits and nineteen-flower reference sheet were supplied by the project owner. They are included unchanged: the UI uses clipped viewports into the flower sheet, while character portraits appear in cards and in the scene. The woodland, growth indicators, decorative objects and small item icons are drawn in source code. See [asset notes](docs/ASSETS.md). Screenshots show actual gameplay, not mockups.
+Version 2.1 uses two newly generated transparent pixel-art atlases: ten original fairies and nineteen flowers. Reference pictures informed the colour palette and cozy mood; those input files are no longer shipped in the current version. The woodland, growth indicators, decorations and item icons are drawn in source code. See [asset notes](docs/ASSETS.md) and [art direction](docs/ART-DIRECTION.md). Screenshots show the running game.
+
+The fairy names are **Odette, Aurora, Snow, Belle, Ariel, Merida, Tiana, Mulan, Elina and Rosella**. Existing character IDs, purchases, abilities and saved gardens remain compatible.
 
 ## Hosting
 

@@ -1,10 +1,10 @@
-import { FLOWERS, F } from "./data.js";
-// Code-drawn woodland with the supplied character portraits.
+import { drawSprite } from "./sprites.js";
+// Code-drawn woodland with original transparent sprite atlases.
 export const BED_POSITIONS = Array.from({ length: 8 }, (_, i) => ({
-  x: 437 + (i % 4) * 43,
-  y: 248 + Math.floor(i / 4) * 43,
-  w: 36,
-  h: 30,
+  x: 422 + (i % 4) * 51,
+  y: 246 + Math.floor(i / 4) * 44,
+  w: 48,
+  h: 36,
 }));
 const ink = "#576b57";
 function rect(c, x, y, w, h, color) {
@@ -44,31 +44,9 @@ export function flower(c, x, y, kind = 0, size = 1, tint = null) {
   }
   c.restore();
 }
-const portraits = {};
-export function preloadPortraits() {
-  for (const id of [
-    "mira",
-    "nil",
-    "lale",
-    "flora",
-    "aurora",
-    "defne",
-    "moka",
-    "hazel",
-    "amber",
-    "ember",
-  ]) {
-    const im = new Image();
-    im.src = `assets/characters/${id}.png`;
-    portraits[id] = im;
-  }
-}
 function portrait(c, x, y, id) {
-  const im = portraits[id];
-  if (!im?.complete || !im.naturalWidth) return;
-  rect(c, x - 2, y - 2, 44, 48, "#f5e7be");
-  rect(c, x - 3, y + 44, 46, 4, "#8f8869");
-  c.drawImage(im, x, y, 40, 44);
+  oval(c, x + 24, y + 52, 14, 3, "#9dad8b");
+  drawSprite(c, "fairy", id, x, y - 12, 48, 65);
 }
 
 function mushroom(c, x, y, s = 1) {
@@ -259,11 +237,11 @@ export function drawScene(c, s, now, reduced = false) {
   rect(c, 414, 161, 13, 18, "#c2a875");
   rect(c, 417, 164, 7, 12, "#ffe6a5");
   // Fence behind the raised beds.
-  rect(c, 439, 235, 153, 4, "#d3c5a1");
-  rect(c, 439, 244, 153, 3, "#d3c5a1");
-  for (let i = 0; i < 11; i++) {
-    rect(c, 440 + i * 14, 229, 5, 23, "#eee0bb");
-    rect(c, 441 + i * 14, 227, 3, 2, "#eee0bb");
+  rect(c, 421, 233, 201, 4, "#d3c5a1");
+  rect(c, 421, 242, 201, 3, "#d3c5a1");
+  for (let i = 0; i < 14; i++) {
+    rect(c, 422 + i * 15, 229, 5, 23, "#eee0bb");
+    rect(c, 423 + i * 15, 227, 3, 2, "#eee0bb");
   }
   BED_POSITIONS.forEach((b, i) => {
     rect(c, b.x - 2, b.y + 3, b.w + 4, b.h, "#a38d69");
@@ -273,8 +251,8 @@ export function drawScene(c, s, now, reduced = false) {
       rect(c, b.x + 5 + k * 6, b.y + 6, 2, 16, "#9e8c69");
     const plant = s.beds[i];
     if (i >= s.plotCount) {
-      rect(c, b.x + 13, b.y + 7, 11, 10, "#b4b496");
-      rect(c, b.x + 16, b.y + 4, 5, 5, "#d8d6b6");
+      rect(c, b.x + 18, b.y + 10, 11, 10, "#b4b496");
+      rect(c, b.x + 21, b.y + 7, 5, 5, "#d8d6b6");
       return;
     }
     if (plant) {
@@ -283,20 +261,14 @@ export function drawScene(c, s, now, reduced = false) {
       }
       if (plant.watered && now >= plant.readyAt) {
         for (let j = 0; j < 3; j++)
-          flower(
+          drawSprite(
             c,
-            b.x + 10 + j * 9,
-            b.y + 8 + (j % 2) * 5,
-            plant.id === "lavender" ? 2 : 0,
-            0.8,
-            {
-              beyaz: "#fff1d1",
-              pembe: "#eda7bc",
-              mor: "#b5a0d0",
-              mavi: "#a5bce9",
-              sarı: "#f1cf70",
-              turuncu: "#e8ab79",
-            }[F(plant.id).group],
+            "flower",
+            plant.id,
+            b.x + 2 + j * 13,
+            b.y - 5 + (j % 2) * 6,
+            20,
+            29,
           );
         star(c, b.x + 32, b.y + 3);
       } else {
@@ -310,8 +282,8 @@ export function drawScene(c, s, now, reduced = false) {
         }
       }
     } else {
-      rect(c, b.x + 16, b.y + 11, 8, 2, "#b9a783");
-      rect(c, b.x + 19, b.y + 8, 2, 8, "#b9a783");
+      rect(c, b.x + 20, b.y + 15, 8, 2, "#b9a783");
+      rect(c, b.x + 23, b.y + 12, 2, 8, "#b9a783");
     }
   });
   // Signpost and flower cart.
@@ -357,7 +329,8 @@ export function drawScene(c, s, now, reduced = false) {
     flower(c, x, y, i % 3, 0.55);
   }
   for (const x of [-8, 628]) {
-    oval(c, x, 332, 32, 37, "#8fa87b");
+    // Keep the last bed completely visible and clickable above the foreground.
+    oval(c, x, x > 0 ? 351 : 332, 32, x > 0 ? 18 : 37, "#8fa87b");
     oval(c, x + 8, 355, 37, 21, "#9eb587");
   }
   if (s.upgrades.hive) {

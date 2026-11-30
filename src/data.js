@@ -7,7 +7,6 @@ export const FLOWERS = [
     time: 12,
     unlock: 0,
     group: "beyaz",
-    cell: 5,
   },
   {
     id: "rose",
@@ -17,7 +16,6 @@ export const FLOWERS = [
     time: 18,
     unlock: 80,
     group: "pembe",
-    cell: 8,
   },
   {
     id: "lavender",
@@ -27,7 +25,6 @@ export const FLOWERS = [
     time: 22,
     unlock: 110,
     group: "mor",
-    cell: 3,
   },
   {
     id: "pansy",
@@ -37,7 +34,6 @@ export const FLOWERS = [
     time: 20,
     unlock: 120,
     group: "mor",
-    cell: 0,
   },
   {
     id: "nasturtium",
@@ -47,7 +43,6 @@ export const FLOWERS = [
     time: 24,
     unlock: 145,
     group: "turuncu",
-    cell: 1,
   },
   {
     id: "borage",
@@ -57,7 +52,6 @@ export const FLOWERS = [
     time: 24,
     unlock: 150,
     group: "mavi",
-    cell: 2,
   },
   {
     id: "dianthus",
@@ -67,7 +61,6 @@ export const FLOWERS = [
     time: 21,
     unlock: 135,
     group: "pembe",
-    cell: 4,
   },
   {
     id: "violet",
@@ -77,7 +70,6 @@ export const FLOWERS = [
     time: 20,
     unlock: 100,
     group: "mor",
-    cell: 6,
   },
   {
     id: "daylily",
@@ -87,7 +79,6 @@ export const FLOWERS = [
     time: 26,
     unlock: 175,
     group: "sarı",
-    cell: 7,
   },
   {
     id: "marigold",
@@ -97,7 +88,6 @@ export const FLOWERS = [
     time: 22,
     unlock: 160,
     group: "turuncu",
-    cell: 9,
   },
   {
     id: "cornflower",
@@ -107,7 +97,6 @@ export const FLOWERS = [
     time: 25,
     unlock: 180,
     group: "mavi",
-    cell: 10,
   },
   {
     id: "chive",
@@ -117,7 +106,6 @@ export const FLOWERS = [
     time: 28,
     unlock: 190,
     group: "mor",
-    cell: 11,
   },
   {
     id: "primrose",
@@ -127,7 +115,6 @@ export const FLOWERS = [
     time: 22,
     unlock: 145,
     group: "sarı",
-    cell: 12,
   },
   {
     id: "lilac",
@@ -137,7 +124,6 @@ export const FLOWERS = [
     time: 30,
     unlock: 210,
     group: "mor",
-    cell: 13,
   },
   {
     id: "dandelion",
@@ -147,7 +133,6 @@ export const FLOWERS = [
     time: 15,
     unlock: 65,
     group: "sarı",
-    cell: 14,
   },
   {
     id: "elderflower",
@@ -157,7 +142,6 @@ export const FLOWERS = [
     time: 28,
     unlock: 220,
     group: "beyaz",
-    cell: 15,
   },
   {
     id: "hibiscus",
@@ -167,7 +151,6 @@ export const FLOWERS = [
     time: 32,
     unlock: 260,
     group: "pembe",
-    cell: 16,
   },
   {
     id: "viola",
@@ -177,7 +160,6 @@ export const FLOWERS = [
     time: 35,
     unlock: 290,
     group: "beyaz",
-    cell: 17,
   },
   {
     id: "crocus",
@@ -187,13 +169,12 @@ export const FLOWERS = [
     time: 38,
     unlock: 320,
     group: "mor",
-    cell: 18,
   },
 ];
 export const CHARACTERS = [
   {
     id: "mira",
-    name: "Mira",
+    name: "Odette",
     flower: "chamomile",
     price: 0,
     passive: "Papatya hasadında +1 çiçek.",
@@ -203,7 +184,7 @@ export const CHARACTERS = [
   },
   {
     id: "nil",
-    name: "Nil",
+    name: "Aurora",
     flower: "borage",
     price: 160,
     passive: "Sularken %25 daha hızlı büyüme.",
@@ -213,7 +194,7 @@ export const CHARACTERS = [
   },
   {
     id: "lale",
-    name: "Lale",
+    name: "Snow",
     flower: "rose",
     price: 130,
     passive: "Buket tesliminde %15 daha çok yaprak.",
@@ -223,7 +204,7 @@ export const CHARACTERS = [
   },
   {
     id: "flora",
-    name: "Flora",
+    name: "Belle",
     flower: "primrose",
     price: 180,
     passive: "Her hasatta +1 nektar.",
@@ -233,7 +214,7 @@ export const CHARACTERS = [
   },
   {
     id: "aurora",
-    name: "Aurora",
+    name: "Ariel",
     flower: "daylily",
     price: 240,
     passive: "Kaliteli çiçek primi iki katına çıkar.",
@@ -243,7 +224,7 @@ export const CHARACTERS = [
   },
   {
     id: "defne",
-    name: "Defne",
+    name: "Merida",
     flower: "elderflower",
     price: 280,
     passive: "Tohum alışverişi %20 indirimli.",
@@ -253,7 +234,7 @@ export const CHARACTERS = [
   },
   {
     id: "moka",
-    name: "Moka",
+    name: "Tiana",
     flower: "pansy",
     price: 190,
     passive: "Gübreli hasatta bir ek çiçek.",
@@ -263,7 +244,7 @@ export const CHARACTERS = [
   },
   {
     id: "hazel",
-    name: "Hazel",
+    name: "Mulan",
     flower: "marigold",
     price: 220,
     passive: "Orman gezisi ödülleri iki katına çıkar.",
@@ -273,7 +254,7 @@ export const CHARACTERS = [
   },
   {
     id: "amber",
-    name: "Amber",
+    name: "Elina",
     flower: "nasturtium",
     price: 260,
     passive: "Ürün satışları %20 daha değerli.",
@@ -283,7 +264,7 @@ export const CHARACTERS = [
   },
   {
     id: "ember",
-    name: "Ember",
+    name: "Rosella",
     flower: "hibiscus",
     price: 330,
     passive: "İksirli hasatta +2 çiçek.",
@@ -452,30 +433,11 @@ export const CHAPTERS = [
 ];
 export const F = (id) => FLOWERS.find((f) => f.id === id);
 export const C = (id) => CHARACTERS.find((c) => c.id === id);
-// UI viewports into the supplied, unmodified flower guide. Exclude grid lines and labels.
-export function crop(cell) {
-  if (cell < 16) {
-    const col = cell % 4,
-      row = Math.floor(cell / 4);
-    return {
-      x: [25, 260, 495, 719][col],
-      y: [216, 497, 773, 1040][row],
-      w: [218, 212, 208, 223][col],
-      h: [213, 205, 196, 193][row],
-    };
-  }
-  return {
-    x: [85, 356, 620][cell - 16],
-    y: 1318,
-    w: [245, 243, 247][cell - 16],
-    h: 210,
-  };
-}
 export const ENCOUNTERS = [
   {
     visitor: "hazel",
     title: "Gezginin sepeti",
-    text: "Hazel patikadan yeni malzemeler getirmiş.",
+    text: "Mulan patikadan yeni malzemeler getirmiş.",
     cost: 12,
     trade: "1 gübre + 1 iksir",
     help: "Yol göster: +8 yaprak, +2 nektar",
@@ -483,7 +445,7 @@ export const ENCOUNTERS = [
   {
     visitor: "nil",
     title: "Yağmurdan sonra",
-    text: "Nil, yağmurda düşen çiçekleri topluyor.",
+    text: "Aurora, yağmurda düşen çiçekleri topluyor.",
     cost: 12,
     trade: "2 gübre",
     help: "Yardım et: +2 papatya, +1 nektar",
@@ -491,7 +453,7 @@ export const ENCOUNTERS = [
   {
     visitor: "defne",
     title: "Tohum takası",
-    text: "Defne bugün tohum keselerini değiştirmeye gelmiş.",
+    text: "Merida bugün tohum keselerini değiştirmeye gelmiş.",
     cost: 18,
     trade: "Son açtığın türden 5 tohum",
     help: "Sepeti taşı: +3 papatya tohumu, +2 nektar",
@@ -499,7 +461,7 @@ export const ENCOUNTERS = [
   {
     visitor: "aurora",
     title: "Yıldız gecesi",
-    text: "Aurora ay ışığında yetişen çiçeklerini getirmiş.",
+    text: "Ariel ay ışığında yetişen çiçeklerini getirmiş.",
     cost: 18,
     trade: "Son açtığın türden 3 ★ çiçek",
     help: "Fenerleri yak: +10 yaprak, +2 nektar",
@@ -507,7 +469,7 @@ export const ENCOUNTERS = [
   {
     visitor: "amber",
     title: "Şenlik hazırlığı",
-    text: "Amber şenlik için küçük bir tezgâh kuruyor.",
+    text: "Elina şenlik için küçük bir tezgâh kuruyor.",
     cost: 24,
     trade: "1 çiçek çayı + 1 iksir",
     help: "Tezgâhı hazırla: +16 yaprak, +3 nektar",

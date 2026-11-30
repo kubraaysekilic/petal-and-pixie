@@ -14,7 +14,7 @@
   </head>
   <body>
     <header class="topbar">
-      <a class="brand" href="./"
+      <a class="brand" href="index.html"
         ><img src="assets/rose.svg" alt="" />petal <i>&</i> pixie</a
       >
       <div class="hud" id="hud"></div>
@@ -50,15 +50,29 @@
               <div class="scene-toolbar">
                 <span>Çiy Vadisi</span
                 ><button id="weather-label" class="weather-button"></button
+                ><button
+                  id="garden-tools"
+                  data-action="garden-tools"
+                  class="small"
+                  aria-label="Suluk ve bahçe araçları"
+                ></button
                 ><button id="end-day" class="small">Günü bitir</button>
               </div>
-              <canvas
-                id="world"
-                width="640"
-                height="360"
-                role="img"
-                aria-label="Çiçek dükkânı ve bahçe. Tarhları aşağıdaki düğmelerle yönetebilirsin."
-              ></canvas>
+              <div class="world-stage">
+                <canvas
+                  id="world"
+                  width="640"
+                  height="360"
+                  role="img"
+                  aria-label="Çiçek dükkânı ve bahçe. Bir tarha dokunarak seçeneklerini aç."
+                ></canvas>
+                <div
+                  id="plot-hotspots"
+                  class="plot-hotspots"
+                  role="group"
+                  aria-label="Bahçe tarhları"
+                ></div>
+              </div>
               <div class="scene-actions">
                 <button id="forage">♧ Ormana çık</button
                 ><button id="visitor-event">✉ Gezgin</button
@@ -66,20 +80,6 @@
                 ><button id="pet">♡ Fındık</button>
               </div>
             </div>
-            <div class="plant-toolbar">
-              <div>
-                <h2>Tarhlar</h2>
-                <span id="plant-tip" class="muted"></span>
-              </div>
-              <div class="garden-tools">
-                <span id="water-count"></span
-                ><button id="refill" class="small">Suyu doldur</button
-                ><button id="water-all" class="small">Hepsini sula</button
-                ><button id="harvest-all" class="small">Hepsini topla</button>
-              </div>
-            </div>
-            <div class="seed-tray" id="seed-tray"></div>
-            <div id="plots" class="plots"></div>
             <div class="inventory-heading">
               <h2>Çiçek rafı</h2>
               <label

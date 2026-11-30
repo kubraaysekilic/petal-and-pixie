@@ -1,6 +1,7 @@
 import { itemArt } from "./icons.js";
 import * as G from "./game.js";
-import { drawScene, preloadPortraits, BED_POSITIONS } from "./art.js";
+import { drawScene, BED_POSITIONS } from "./art.js";
+import { spriteMarkup, preloadSprites } from "./sprites.js";
 const $ = (id) => document.getElementById(id),
   KEY = "petal-and-pixie-v2";
 const esc = (x) =>
@@ -20,7 +21,9 @@ let state = G.fresh(),
   craftFlower = "chamomile",
   sound = false,
   audio = null,
-  toastTimer = null;
+  toastTimer = null,
+  gardenMenu = null,
+  gardenStamp = "";
 let migrated = false,
   unreadable = false;
 try {
@@ -46,7 +49,7 @@ selected = state.orders[0].id;
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const canvas = $("world"),
   ctx = canvas.getContext("2d");
-preloadPortraits();
+preloadSprites();
 function save() {
   try {
     localStorage.setItem(KEY, JSON.stringify(state));
@@ -84,20 +87,28 @@ function chime() {
     sound = false;
   }
 }
-const art = (id, label = true) => {
-  const f = G.F(id),
-    r = G.crop(f.cell);
-  return `<svg class="flower-art" viewBox="0 0 ${r.w} ${r.h}" ${label ? `role="img" aria-label="${f.name}"` : 'aria-hidden="true"'}><svg width="${r.w}" height="${r.h}" overflow="hidden"><image href="assets/flowers-guide.png" width="971" height="1619" x="${-r.x}" y="${-r.y}"/></svg></svg>`;
-};
-const avatar = (id, cls = "") =>
-  `<img class="${cls}" src="assets/characters/${id}.png" alt="${G.C(id).name}" loading="lazy">`;
+const art = (id, label = true) =>
+  spriteMarkup("flower", id, label ? G.F(id).name : null);
+const avatar = (id, cls = "") => spriteMarkup("fairy", id, G.C(id).name, cls);
 const button = (action, id, text, disabled = false, cls = "small") =>
   `<button class="${cls}" data-action="${action}" data-id="${id}" ${disabled ? "disabled" : ""}>${text}</button>`;
-function modal(html) {
+function modal(html, context = null) {
+  const restoreFocus = $("dialog-content").contains(document.activeElement);
+  gardenMenu = context;
+  $("dialog").classList.toggle("garden-dialog", context !== null);
   $("dialog-content").innerHTML = html;
+  const title = $("dialog-content").querySelector("h2");
+  if (title) title.id = "dialog-title";
+  $("dialog").setAttribute("aria-labelledby", "dialog-title");
   if (!$("dialog").open) $("dialog").showModal();
+  else if (restoreFocus)
+    (
+      $("dialog-content").querySelector("button:not(:disabled)") ||
+      $("close-dialog")
+    ).focus({ preventScroll: true });
 }
 function close() {
+  gardenMenu = null;
   $("dialog").close();
 }
 function execute(fn, ...args) {
@@ -111,6 +122,7 @@ function execute(fn, ...args) {
   return r;
 }
 function go(to) {
+  if ($("dialog").open) close();
   view = to;
   document
     .querySelectorAll(".view")
@@ -143,8 +155,13 @@ function render() {
   if (view === "fairies") renderFairies();
   if (view === "workshop") renderWorkshop();
   if (view === "journal") renderJournal();
+  if (gardenMenu !== null && $("dialog").open) renderGardenMenu(gardenMenu);
   if (action)
-    Array.from(document.querySelectorAll("[data-action]"))
+    Array.from(
+      ($("dialog").open ? $("dialog") : document).querySelectorAll(
+        "[data-action]",
+      ),
+    )
       .find(
         (el) =>
           el.dataset.action === action &&
@@ -171,16 +188,8 @@ function renderGarden() {
   $("pet").hidden = !state.pet;
   $("pet").disabled = state.daily.pet;
   $("visitor-event").disabled = state.eventDone === state.day;
-  $("water-count").textContent = `♧ ${state.water}/${G.capacity(state)}`;
-  $("plant-tip").textContent = `${state.plotCount}/8 tarh`;
-  $("seed-tray").innerHTML =
-    G.owned(state)
-      .map(
-        (f) =>
-          `<button class="seed" data-action="seed" data-id="${f.id}" aria-pressed="${seed === f.id}">${art(f.id, false)}<span>${f.name}<br><small>${state.seeds[f.id]} tohum</small></span></button>`,
-      )
-      .join("") + button("go", "market", "+ Tohum al", false, "seed");
-  renderPlots();
+  $("garden-tools").textContent = `♧ ${state.water}/${G.capacity(state)}`;
+  renderHotspots();
   renderInventory();
   const c = G.active(state);
   $("player-card").innerHTML =
@@ -216,32 +225,109 @@ function renderGarden() {
     : "<h3>Vadinin çiçekçisi ✿</h3><p>Tüm bölümler tamamlandı. Koleksiyonun büyümeye devam ediyor.</p>";
   drawScene(ctx, state, Date.now(), reduced);
 }
-function renderPlots() {
-  const now = Date.now();
-  $("plots").innerHTML = state.beds
-    .map((b, i) => {
-      const st = G.status(b, now);
-      if (i >= state.plotCount)
-        return `<div class="plot locked">${button("plots-market", "", "＋<br>Yeni tarh", false, "plot-main")}</div>`;
-      const action =
-        st === "empty"
-          ? "plant"
-          : st === "thirsty"
-            ? "water"
-            : st === "ready"
-              ? "harvest"
-              : "info";
-      let label =
-        st === "empty"
-          ? "Tohum ek"
-          : st === "thirsty"
-            ? "Sula"
-            : st === "ready"
-              ? "Topla"
-              : `${Math.ceil((b.readyAt - now) / 1000)} sn`;
-      return `<div class="plot ${st}" data-status="${st}" data-plot="${i}">${b?.quality ? '<span class="quality">★</span>' : ""}<button class="plot-main" data-action="${action}" data-id="${i}" aria-label="Tarh ${i + 1}: ${b ? G.F(b.id).name + " · " : ""}${label}">${st === "ready" ? art(b.id, false) : `<span class="sprout">${st === "empty" ? "+" : st === "thirsty" ? "♧" : "♧"}</span>`}<span>${b ? G.F(b.id).name : ""}</span><span ${st === "growing" ? 'data-remaining="' + i + '"' : ""}>${label}</span></button>${st === "growing" ? `<progress data-grow="${i}" max="1" value="${Math.max(0, (now - b.startedAt) / (b.readyAt - b.startedAt))}"></progress><div class="plot-actions"><button data-action="care" data-id="${i}" ${b.cared ? "disabled" : ""}>${b.cared ? "★ Bakımlı" : "Bakım"}</button><button data-action="fertilizer" data-id="${i}" ${b.fed || !state.items.fertilizer ? "disabled" : ""} title="${state.items.fertilizer} gübre">Gübre</button><button data-action="potion" data-id="${i}" ${!state.items.potion ? "disabled" : ""} title="${state.items.potion} iksir">İksir</button></div>` : ""}</div>`;
-    })
-    .join("");
+function canCare(b, now = Date.now()) {
+  return (
+    b &&
+    G.status(b, now) === "growing" &&
+    !b.cared &&
+    now >= b.startedAt + (b.readyAt - b.startedAt) * 0.35
+  );
+}
+function gardenStatus(now = Date.now()) {
+  return state.beds
+    .map(
+      (b, i) =>
+        `${i < state.plotCount ? G.status(b, now) : "locked"}:${canCare(b, now)}`,
+    )
+    .join("|");
+}
+function plotLabel(i) {
+  if (i >= state.plotCount) return `Tarh ${i + 1}: yeni tarh aç`;
+  const b = state.beds[i],
+    status = G.status(b);
+  const labels = {
+    empty: "tohum ek",
+    thirsty: "su bekliyor",
+    growing: "büyüyor",
+    ready: "hasada hazır",
+  };
+  return `Tarh ${i + 1}: ${b ? G.F(b.id).name + ", " : ""}${labels[status]}`;
+}
+function renderHotspots() {
+  $("plot-hotspots").innerHTML = BED_POSITIONS.map(
+    (b, i) =>
+      `<button class="plot-hotspot" data-action="inspect" data-id="${i}" aria-label="${plotLabel(i)}" aria-haspopup="dialog" title="${plotLabel(i)}" style="left:${(b.x / 640) * 100}%;top:${(b.y / 360) * 100}%;width:${(b.w / 640) * 100}%;height:${(b.h / 360) * 100}%"></button>`,
+  ).join("");
+  gardenStamp = gardenStatus();
+}
+function renderGardenMenu(index) {
+  const water = `${state.water}/${G.capacity(state)}`;
+  if (index === "tools") {
+    modal(
+      `<h2>Suluk & araçlar</h2><p>Suluk: ${water}</p><div class="dialog-actions">${button("refill", "", "Suyu doldur", state.water === G.capacity(state), "primary")}${button("water-all", "", "Hepsini sula", !state.water || !state.beds.some((b) => G.status(b) === "thirsty"), "secondary")}${button("harvest-all", "", "Hepsini topla", !state.beds.some((b) => G.status(b) === "ready"), "secondary")}${button("go", "market", "Tohum al", false, "secondary")}</div>`,
+      "tools",
+    );
+    return;
+  }
+  if (!Number.isInteger(index) || index < 0 || index >= state.beds.length)
+    return;
+  const b = state.beds[index],
+    now = Date.now(),
+    status = G.status(b, now);
+  let html = `<h2>Tarh ${index + 1}</h2>`;
+  if (index >= state.plotCount) {
+    const cost = G.UPGRADES.find((u) => u.id === "plots").costs[
+      state.upgrades.plots
+    ];
+    html += `<div class="plot-preview">${itemArt("plots")}<div><h3>Bahçeni büyüt</h3><p>Sıradaki tarh: ${state.plotCount + 1} · ${state.plotCount}/8 açık</p></div></div><div class="dialog-actions">${button("buy-plot", "", `${cost} yaprak · Yeni tarh aç`, state.coins < cost, "primary")}</div>`;
+  } else if (status === "empty") {
+    if (!state.unlocked.includes(seed)) seed = state.unlocked[0];
+    html += `<p class="plot-caption">Ne yetiştirelim?</p><div class="plot-seeds">${G.owned(
+      state,
+    )
+      .map(
+        (f) =>
+          `<button class="seed" data-action="seed" data-id="${f.id}" aria-pressed="${seed === f.id}">${art(f.id, false)}<span>${f.name}<br><small>${state.seeds[f.id]} tohum</small></span></button>`,
+      )
+      .join(
+        "",
+      )}</div><div class="dialog-actions">${button("plant", index, `${G.F(seed).name} ek`, !state.seeds[seed], "primary")}${button("go", "market", "Tohum al", false, "secondary")}</div>`;
+  } else {
+    const labels = {
+      thirsty: "Su bekliyor",
+      growing: "Büyüyor",
+      ready: "Hasada hazır",
+    };
+    html += `<div class="plot-preview">${art(b.id)}<div><h3>${G.F(b.id).name}</h3><p>${labels[status]}${b.quality ? " · ★ Kaliteli" : ""}</p></div></div>`;
+    if (status === "thirsty") {
+      html += `<p>Suluk: ${water}</p><div class="dialog-actions">${button("water", index, "Sula", !state.water, "primary")}${button("refill", "", "Suyu doldur", state.water === G.capacity(state), "secondary")}</div>`;
+    } else if (status === "ready") {
+      html += `<div class="dialog-actions">${button("harvest", index, "Hasat et", false, "primary")}</div>`;
+    } else {
+      html += `<div class="growth-status"><progress data-grow="${index}" max="1" value="${Math.max(0, (now - b.startedAt) / (b.readyAt - b.startedAt))}"></progress><span data-remaining="${index}" role="timer">${Math.ceil((b.readyAt - now) / 1000)} sn</span></div><div class="dialog-actions">${button("care", index, b.cared ? "★ Bakımı yapıldı" : "Bakım yap · ★ Kalite", !canCare(b, now), "primary")}${button("fertilizer", index, b.fed ? "Gübrelendi" : `Gübrele · ${state.items.fertilizer} kaldı`, b.fed || !state.items.fertilizer, "secondary")}${button("potion", index, `Hemen büyüt · ${state.items.potion} iksir`, !state.items.potion, "secondary")}</div>${!b.cared && !canCare(b, now) ? '<p class="muted">Filiz biraz büyüyünce bakım yapabilirsin.</p>' : ""}`;
+    }
+  }
+  modal(html, index);
+}
+function waterAll() {
+  let n = 0;
+  state.beds.forEach((b, i) => {
+    if (G.status(b) === "thirsty" && G.water(state, i).ok) n++;
+  });
+  save();
+  render();
+  toast(
+    n ? `${n} tarh sulandı.` : "Suya ihtiyacı olan tarh yok veya suluk boş.",
+  );
+}
+function harvestAll() {
+  let n = 0;
+  state.beds.forEach((b, i) => {
+    if (G.status(b) === "ready" && G.harvest(state, i).ok) n++;
+  });
+  save();
+  render();
+  toast(n ? `${n} tarh toplandı.` : "Henüz hazır çiçek yok.");
 }
 function renderInventory() {
   const quality = starStock ? "star" : "normal",
@@ -355,7 +441,7 @@ function renderJournal() {
 }
 function help() {
   modal(
-    `<h2>Nasıl oynanır?</h2><div class="help-section"><h3>Bahçe</h3><p>Bir tohum seç, boş tarha ek ve sula. Büyümenin üçte biri geçince bakım yaparsan ★ kaliteli çiçek yetişir. Solma ve kaybetme yok.</p><h3>Buketler & para</h3><p>Bir sipariş seç, raftan istenen çiçekleri bukete ekle. Renk siparişinde aynı renkteki türler; seçkide farklı türler gerekir. ★ sipariş için en az bir kaliteli çiçek kullan. Yanlış buketi çözmek çiçeklerini geri verir.</p><h3>Pazar & periler</h3><p>Tohumlar tüketilir. Tür açmak 3 tohum, peri açmak o perinin çiçeğini ve 5 tohumu verir. Bir periyi seçince pasif özelliği etkinleşir. Günlük yetenek tüm periler için ortaktır: değiştirerek aynı gün tekrar kullanılamaz.</p><h3>Yeni gün</h3><p>4 teslimattan sonra günü bitirebilirsin. Günlük işleri ve balı toplamayı unutma. Hava sırayla güneş, yağmur, rüzgâr, ay ışığı ve şenlik olur. Etkisini görmek için havaya dokun. Her üçüncü gün tohumlar %15 indirimli. Ekili tarhlar korunur.</p><h3>Kaynaklar</h3><p>Hasat nektar verir. Normal çiçekleri atölyede gübre, iksir, çay ve parfüme çevir. Orman gezisi 45 saniyede bir kaynak getirir; parasız kaldığında da çalışır. Karakter ve suluk hızları sulama anında hesaplanır.</p><h3>Kayıt</h3><p>Bu tarayıcıda otomatik saklanır. Ayarlardan yedek indirip geri yükleyebilirsin. Tab ve Enter ile tüm oyun kontrolleri kullanılabilir.</p></div>`,
+    `<h2>Nasıl oynanır?</h2><div class="help-section"><h3>Bahçe</h3><p>Sahnedeki bir tarha dokun. Açılan menüden tohum seçip ek, ardından sula. Suluk düğmesinden su doldurabilir ve toplu işlem yapabilirsin. Büyümenin üçte biri geçince bakım yaparsan ★ kaliteli çiçek yetişir. Solma ve kaybetme yok.</p><h3>Buketler & para</h3><p>Bir sipariş seç, raftan istenen çiçekleri bukete ekle. Renk siparişinde aynı renkteki türler; seçkide farklı türler gerekir. ★ sipariş için en az bir kaliteli çiçek kullan. Yanlış buketi çözmek çiçeklerini geri verir.</p><h3>Pazar & periler</h3><p>Tohumlar tüketilir. Tür açmak 3 tohum, peri açmak o perinin çiçeğini ve 5 tohumu verir. Bir periyi seçince pasif özelliği etkinleşir. Günlük yetenek tüm periler için ortaktır: değiştirerek aynı gün tekrar kullanılamaz.</p><h3>Yeni gün</h3><p>4 teslimattan sonra günü bitirebilirsin. Günlük işleri ve balı toplamayı unutma. Hava sırayla güneş, yağmur, rüzgâr, ay ışığı ve şenlik olur. Etkisini görmek için havaya dokun. Her üçüncü gün tohumlar %15 indirimli. Ekili tarhlar korunur.</p><h3>Kaynaklar</h3><p>Hasat nektar verir. Normal çiçekleri atölyede gübre, iksir, çay ve parfüme çevir. Orman gezisi 45 saniyede bir kaynak getirir; parasız kaldığında da çalışır. Karakter ve suluk hızları sulama anında hesaplanır.</p><h3>Kayıt</h3><p>Bu tarayıcıda otomatik saklanır. Ayarlardan yedek indirip geri yükleyebilirsin. Tab ve Enter ile tüm oyun kontrolleri kullanılabilir.</p></div>`,
   );
 }
 function settings() {
@@ -366,7 +452,7 @@ function settings() {
 const handlers = {
   seed: (id) => {
     seed = id;
-    renderGarden();
+    render();
   },
   go: (id) => {
     if (id === "market") market = "seeds";
@@ -376,9 +462,14 @@ const handlers = {
     selected = Number(id);
     renderGarden();
   },
-  "plots-market": () => {
-    market = "upgrades";
-    go("market");
+  inspect: (id) => renderGardenMenu(Number(id)),
+  "garden-tools": () => renderGardenMenu("tools"),
+  refill: () => execute(G.refill),
+  "water-all": waterAll,
+  "harvest-all": harvestAll,
+  "buy-plot": () => {
+    const r = execute(G.upgrade, "plots");
+    if (r.ok) renderGardenMenu(state.plotCount - 1);
   },
   plant: (id) => execute(G.plant, Number(id), seed),
   water: (id) => execute(G.water, Number(id)),
@@ -445,7 +536,7 @@ const handlers = {
     save();
     close();
     go("garden");
-    toast("Mira ve papatyaların hazır.");
+    toast("Odette ve papatyaların hazır.");
   },
   close: () => close(),
   "next-day": () => {
@@ -480,7 +571,6 @@ document.addEventListener("click", (e) => {
   if (b.dataset.action && handlers[b.dataset.action])
     handlers[b.dataset.action](b.dataset.id);
 });
-$("refill").onclick = () => execute(G.refill);
 $("clear-bouquet").onclick = () => execute(G.clearBouquet);
 $("deliver").onclick = () => execute(G.deliver, selected);
 $("star-stock").onchange = (e) => {
@@ -490,26 +580,6 @@ $("star-stock").onchange = (e) => {
 $("craft-flower").onchange = (e) => {
   craftFlower = e.target.value;
   renderWorkshop();
-};
-$("water-all").onclick = () => {
-  let n = 0;
-  state.beds.forEach((b, i) => {
-    if (b && !b.watered && G.water(state, i).ok) n++;
-  });
-  save();
-  render();
-  toast(
-    n ? `${n} tarh sulandı.` : "Suya ihtiyacı olan tarh yok veya suluk boş.",
-  );
-};
-$("harvest-all").onclick = () => {
-  let n = 0;
-  state.beds.forEach((b, i) => {
-    if (G.status(b) === "ready" && G.harvest(state, i).ok) n++;
-  });
-  save();
-  render();
-  toast(n ? `${n} tarh toplandı.` : "Henüz hazır çiçek yok.");
 };
 $("forage").onclick = () => execute(G.forage);
 $("honey").onclick = () => execute(G.collectHoney);
@@ -539,6 +609,9 @@ $("weather-label").onclick = () =>
 $("help").onclick = help;
 $("settings").onclick = settings;
 $("close-dialog").onclick = close;
+$("dialog").addEventListener("close", () => {
+  gardenMenu = null;
+});
 $("audio").onclick = () => {
   sound = !sound;
   $("audio").setAttribute("aria-pressed", String(sound));
@@ -563,30 +636,6 @@ document.addEventListener("change", async (e) => {
     `<h2>Yedeği yükle?</h2><p>Gün ${parsed.day} · ${parsed.coins} yaprak. Bu tarayıcıdaki ilerlemenin yerini alacak.</p><div class="dialog-actions">${button("export", "", "Önce mevcut yedeği indir", false, "secondary")}${button("import-confirm", "", "Bu yedeği yükle", false, "primary")}${button("close", "", "Vazgeç", false, "secondary")}</div>`,
   );
 });
-canvas.addEventListener("click", (e) => {
-  const r = canvas.getBoundingClientRect(),
-    x = ((e.clientX - r.left) * 640) / r.width,
-    y = ((e.clientY - r.top) * 360) / r.height,
-    index = BED_POSITIONS.findIndex(
-      (b) => x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h,
-    );
-  if (index < 0) return;
-  if (index >= state.plotCount) {
-    market = "upgrades";
-    go("market");
-    return;
-  }
-  const st = G.status(state.beds[index]);
-  handlers[
-    st === "empty"
-      ? "plant"
-      : st === "thirsty"
-        ? "water"
-        : st === "ready"
-          ? "harvest"
-          : "info"
-  ](String(index));
-});
 let lastFrame = 0;
 function frame(t) {
   if (view === "garden" && !document.hidden && t - lastFrame > 90) {
@@ -598,12 +647,7 @@ function frame(t) {
 setInterval(() => {
   if (document.hidden || view !== "garden") return;
   const now = Date.now();
-  let changed = false;
-  document.querySelectorAll("[data-plot]").forEach((el) => {
-    const b = state.beds[Number(el.dataset.plot)];
-    if (el.dataset.status !== G.status(b, now)) changed = true;
-  });
-  if (changed) renderPlots();
+  if (gardenStatus(now) !== gardenStamp) render();
   document.querySelectorAll("[data-remaining]").forEach((el) => {
     const b = state.beds[Number(el.dataset.remaining)];
     if (b)

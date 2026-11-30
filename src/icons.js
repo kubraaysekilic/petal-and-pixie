@@ -1,4 +1,4 @@
-// Small source-native pixel items; the supplied character and flower files stay unchanged.
+// Source-native pixel items, drawn alongside the original fairy and flower atlases.
 const p = {
   ink: "#68775b",
   leaf: "#8fa876",

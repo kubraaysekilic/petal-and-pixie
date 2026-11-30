@@ -81,6 +81,7 @@ p {
 }
 img,
 canvas,
+.fairy-sprite,
 .flower-art {
   image-rendering: pixelated;
 }
@@ -238,41 +239,13 @@ main {
   font-size: 13px;
   padding: 12px 6px;
 }
-.plant-toolbar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 10px;
-  margin: 22px 0 12px;
-}
-.plant-toolbar h2 {
-  margin: 0;
-}
+
 .muted {
   font-size: 12px;
   color: #76816e;
   line-height: 1.6;
 }
-.garden-tools {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  align-items: center;
-  font-size: 12px;
-}
-.garden-tools button {
-  background: #f6f5e7;
-}
-#water-count {
-  padding-right: 6px;
-}
-.seed-tray {
-  display: flex;
-  overflow-x: auto;
-  gap: 8px;
-  padding: 0 0 10px;
-  min-height: 64px;
-}
+
 .seed {
   display: flex;
   align-items: center;
@@ -296,89 +269,14 @@ main {
   flex-shrink: 0;
   border-radius: 7px;
   overflow: hidden;
-  background: #fff8e9;
+  background: transparent;
   vertical-align: middle;
 }
 .seed .flower-art {
   height: 36px;
   width: 36px;
 }
-.plots {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 9px;
-}
-.plot {
-  border: 1px solid #c9cbb2;
-  background: #f7f4e4;
-  border-radius: 10px;
-  min-height: 110px;
-  overflow: hidden;
-  position: relative;
-}
-.plot-main {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  height: 94px;
-  background: none;
-  border: 0;
-  padding: 5px;
-  font-size: 12px;
-  gap: 3px;
-}
-.plot-main .flower-art {
-  height: 44px;
-  width: 44px;
-}
-.plot.ready {
-  border-color: #82a16f;
-  background: #e6edda;
-}
-.plot.thirsty {
-  border-color: #a6bbc0;
-}
-.plot.locked {
-  background: #e0e4d1;
-  border-style: dashed;
-}
-.plot.locked .plot-main {
-  color: #859178;
-}
-.plot .sprout {
-  font-size: 24px;
-  color: #8ba276;
-  height: 40px;
-  line-height: 40px;
-}
-.plot .quality {
-  position: absolute;
-  right: 6px;
-  top: 4px;
-  font-size: 13px;
-  color: #b18c38;
-}
-.plot progress {
-  display: block;
-  width: 100%;
-  height: 4px;
-  border: 0;
-  accent-color: #92a978;
-}
-.plot-actions {
-  display: flex;
-  border-top: 1px solid #dce0ce;
-}
-.plot-actions button {
-  font-size: 11px;
-  flex: 1;
-  padding: 5px 2px;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-}
+
 .inventory-heading {
   display: flex;
   align-items: center;
@@ -498,7 +396,7 @@ main {
   background: #f0f1e2;
   font-size: 12px;
 }
-.order-tab img {
+.order-tab .fairy-sprite {
   width: 54px;
   height: 54px;
   border-radius: 8px;
@@ -717,7 +615,7 @@ main {
   display: flex;
   flex-direction: column;
 }
-.fairy-card img {
+.fairy-card > .fairy-sprite {
   width: 100%;
   aspect-ratio: 1;
   object-fit: cover;
@@ -854,7 +752,7 @@ select {
   padding: 8px 0;
   font-size: 13px;
 }
-.friend img {
+.friend .fairy-sprite {
   width: 39px;
   height: 39px;
   border-radius: 8px;
@@ -1045,9 +943,7 @@ dialog li {
   .tabs {
     margin: 0 20px;
   }
-  .garden-tools {
-    justify-content: end;
-  }
+
   .album {
     grid-template-columns: repeat(7, 1fr);
   }
@@ -1192,22 +1088,7 @@ dialog li {
   .order-detail {
     min-height: 105px;
   }
-  .plant-toolbar {
-    align-items: start;
-    flex-direction: column;
-  }
-  .garden-tools {
-    justify-content: start;
-  }
-  .plots {
-    gap: 6px;
-  }
-  .plot-main {
-    font-size: 11px;
-  }
-  .plot-actions button {
-    font-size: 10px;
-  }
+
   .stock-card {
     width: 81px;
     font-size: 11px;
@@ -1251,9 +1132,7 @@ dialog li {
     height: 58px;
     width: 58px;
   }
-  .seed-tray {
-    max-width: 100%;
-  }
+
   .view-heading h1 {
     font-size: 27px;
   }
@@ -1289,4 +1168,116 @@ dialog li {
 }
 .scene-toolbar .weather-button:hover {
   background: #e8edd8;
+}
+
+.fairy-sprite {
+  display: inline-block;
+  flex-shrink: 0;
+  vertical-align: middle;
+}
+.fairy-card > .fairy-sprite {
+  padding: 14px;
+  background: #edf0dc;
+}
+.world-stage {
+  position: relative;
+}
+.plot-hotspots {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.plot-hotspot {
+  position: absolute;
+  pointer-events: auto;
+  padding: 0;
+  background: transparent;
+  border: 2px solid transparent;
+  border-radius: 4px;
+}
+.plot-hotspot:hover:not(:disabled),
+.plot-hotspot:focus-visible {
+  background: #fff8d01c;
+  border-color: #fff4bc;
+  box-shadow: 0 0 0 1px #725d46;
+}
+.plot-hotspot:focus-visible {
+  outline: 2px solid #a77ba7;
+  outline-offset: 2px;
+}
+.garden-dialog {
+  width: min(440px, calc(100% - 28px));
+}
+.plot-preview {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 12px;
+  border-radius: 10px;
+  background: #eef0df;
+}
+.plot-preview .flower-art {
+  width: 86px;
+  height: 86px;
+}
+.plot-preview p {
+  margin-bottom: 0;
+  font-size: 13px;
+}
+.plot-caption {
+  color: #6c7c61;
+}
+.plot-seeds {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  max-height: 38vh;
+  overflow-y: auto;
+  padding: 4px;
+}
+.plot-seeds .seed {
+  white-space: normal;
+  text-align: left;
+}
+.growth-status {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 20px;
+  font-size: 13px;
+}
+.growth-status progress {
+  flex: 1;
+  min-width: 0;
+  height: 8px;
+  accent-color: #93a875;
+}
+.growth-status [role="timer"] {
+  min-width: 40px;
+  text-align: right;
+}
+.garden-dialog .dialog-actions button {
+  text-align: center;
+}
+@media (max-width: 560px) {
+  .scene-toolbar {
+    flex-wrap: wrap;
+  }
+  .scene-toolbar #garden-tools {
+    margin-left: auto;
+  }
+  .scene-toolbar .small {
+    padding: 6px 8px;
+    font-size: 11px;
+  }
+  .plot-hotspot {
+    min-height: 24px;
+    min-width: 24px;
+  }
+  .garden-dialog {
+    padding: 22px;
+  }
+  .fairy-card > .fairy-sprite {
+    padding: 9px;
+  }
 }

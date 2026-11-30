@@ -1,22 +1,37 @@
 # Artwork and assets
 
-The project owner supplied the ten fairy portraits and the flower guide on 30 November 2026 for integration into this game. The original PNG files were copied unchanged. This repository does not claim that those images were drawn by hand in JavaScript, and does not assign a separate third-party reuse license to the supplied illustrations.
+Version 2.1 replaces the previously integrated reference pictures with newly generated, original game artwork. The owner's pictures were used only for style direction: small friendly fairies, botanical details, soft colours and pixel outlines. The source reference files are not included in the current game tree or source ZIP. Earlier Git commits retain their original history.
 
-| Game character | Supplied file suffix / theme |
-| --- | --- |
-| Mira | 18_56_41-7 — golden fairy with straw hat |
-| Nil | 18_56_35-1 — green lotus fairy |
-| Lale | 18_56_36-2 — pink flower fairy |
-| Flora | 18_56_37-3 — spring fairy with mint hair |
-| Aurora | 18_56_38-4 — peach gown and star wand |
-| Defne | 18_56_39-5 — teal leaf fairy |
-| Moka | 18_56_40-6 — mushroom fairy |
-| Hazel | 18_56_42-8 — autumn leaf fairy |
-| Amber | 18_56_43-9 — caramel fairy |
-| Ember | 18_56_44-10 — orange-haired forest mage |
+## Original atlases
 
-`assets/flowers-guide.png` is the supplied 971 × 1619 flower chart. `src/data.js` defines nineteen UI crop rectangles. Nested SVG viewports clip out chart labels and rules without modifying the bitmap. Flower names and gameplay values are game content, not botanical advice.
+Both images were created with the built-in image generation tool in **generation mode**, with transparent backgrounds. The generated PNG bytes and alpha channels are preserved. No character is a crop from an owner's reference picture.
 
-`src/art.js` draws the woodland and small world objects on a 640 × 360 integer grid. `src/icons.js` draws pixel item icons as SVG rectangles. The original `assets/rose.svg`, `daisy.svg` and `lavender.svg` remain as source-native icons; the rose is used in the brand and favicon.
+| File | Contents | Dimensions |
+| --- | --- | --- |
+| `assets/pixel/fairies.png` | 5 × 2 atlas, ten original full-body fairies | 1536 × 1024 RGBA |
+| `assets/pixel/flowers.png` | 5 × 4 atlas, nineteen flowers and one blank cell | 1254 × 1254 RGBA |
 
-`docs/screenshot.jpg`, `fairies.jpg` and `flower-market.jpg` are browser captures of the running v2 game. No generated concept images are presented as gameplay screenshots.
+`src/sprite-data.js` contains viewport coordinates measured from each sprite's alpha bounds, excluding isolated transparent-edge specks. `src/sprites.js` shares those viewports between SVG UI rendering and Canvas drawing. The scene uses actual species artwork for mature crops, and unframed fairies stand in the woodland. Raster files are not resampled or background-removed in code.
+
+| Display name | Stable save ID | New design |
+| --- | --- | --- |
+| Odette | `mira` | Honey bob, chamomile beret and yellow petal apron |
+| Aurora | `nil` | Teal bob, raindrop hood and blue-flower dress |
+| Snow | `lale` | Dusty rose buns and layered rose petals |
+| Belle | `flora` | Sage braids, blossom crown and watering can |
+| Ariel | `aurora` | Lavender bob, crescent clip and star wand |
+| Merida | `defne` | Leaf cap, green cape and seed satchel |
+| Tiana | `moka` | Mushroom beret, red tunic and basket |
+| Mulan | `hazel` | Auburn buns, autumn leaves and ochre dress |
+| Elina | `amber` | Caramel ponytail, cream apron and teacup |
+| Rosella | `ember` | Copper pixie cut, fern crown and forest staff |
+
+The stable IDs deliberately differ from the display names so existing v2 saves retain ownership, friendship, daily powers and the active fairy.
+
+The nineteen flowers follow the catalogue order: chamomile, rose, lavender, pansy, nasturtium, borage, dianthus, violet, daylily, marigold, cornflower, chive blossom, primrose, lilac, dandelion, elderflower, hibiscus, pale viola and crocus. Names and values are game content.
+
+## Source-native art and screenshots
+
+`src/art.js` draws the woodland and small world objects on a 640 × 360 integer grid. `src/icons.js` draws pixel item icons as SVG rectangles. The original `assets/rose.svg`, `daisy.svg` and `lavender.svg` remain source-native icons; the rose appears in the brand and favicon.
+
+The JPG files in `docs/` are captures of the running game, including its garden, contextual bed menu, fairy collection and flower market. The generation brief is recorded in [ART-DIRECTION.md](ART-DIRECTION.md).
