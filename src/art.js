@@ -1,11 +1,6 @@
-import { drawSprite } from "./sprites.js";
+import { drawSprite } from "./sprites.js?v=3.1.0";
+import { BED_POSITIONS } from './navigation.js?v=3.1.0';
 // Code-drawn woodland with original transparent sprite atlases.
-export const BED_POSITIONS = Array.from({ length: 8 }, (_, i) => ({
-  x: 422 + (i % 4) * 51,
-  y: 246 + Math.floor(i / 4) * 44,
-  w: 48,
-  h: 36,
-}));
 const ink = "#576b57";
 function rect(c, x, y, w, h, color) {
   c.fillStyle = color;
@@ -44,9 +39,32 @@ export function flower(c, x, y, kind = 0, size = 1, tint = null) {
   }
   c.restore();
 }
-function portrait(c, x, y, id) {
-  oval(c, x + 24, y + 52, 14, 3, "#9dad8b");
-  drawSprite(c, "fairy", id, x, y - 12, 48, 65);
+function actor(c, w, id, now, reduced, bouquet = [], action = null, marker = null, parcel = false) {
+  const p = w.position, bob = reduced ? 0 : w.moving ? Math.abs(Math.sin(w.stride)) * -2 : Math.sin(now/700)*.7;
+  oval(c,p.x,p.y,13,3,'#839b7866');
+  if(w.moving && !reduced) for(let i=0;i<3;i++)rect(c,p.x-w.facing*(i*5+7),p.y+Math.sin(w.stride+i)*2,2,1,'#ede4bd');
+  c.save();c.translate(Math.round(p.x),Math.round(p.y+bob));c.scale(w.facing,1);
+  if(!reduced)c.rotate(w.moving?Math.sin(w.stride)*.035:action?Math.sin(now/130)*.045:0);
+  drawSprite(c,'fairy',id,-23,-61,46,61);
+  if(parcel) {
+    rect(c,3,-32,18,15,'#957859');rect(c,4,-31,16,12,'#dfbe8e');
+    rect(c,10,-32,3,15,'#b9788c');rect(c,3,-26,18,3,'#b9788c');
+    rect(c,8,-35,4,3,'#dca8b7');rect(c,13,-35,4,3,'#dca8b7');
+  } else if(bouquet.length) {
+    rect(c,6,-23,13,11,'#f8e3bc');rect(c,9,-12,6,3,'#bd7998');
+    bouquet.slice(0,3).forEach((b,i)=>drawSprite(c,'flower',b.id,3+i*5,-37+(i%2)*3,14,20));
+  }
+  if(action?.kind==='water') {
+    rect(c,13,-24,10,8,'#7babb2');rect(c,20,-27,3,6,'#a8cfd2');rect(c,23,-22,6,3,'#7babb2');
+    if(!reduced)for(let i=0;i<4;i++)rect(c,27+i*2,-18+((now/65+i*3)%14),2,3,'#c2ecf1');
+  }
+  c.restore();
+  if(marker) {
+    rect(c,p.x-11,p.y-79,22,16,'#6c7658');rect(c,p.x-10,p.y-78,20,14,'#fff8dc');
+    rect(c,p.x-3,p.y-64,5,3,'#fff8dc');
+    c.textAlign='center';c.fillStyle=marker==='♥'?'#b46c83':'#556e51';c.font='bold 11px monospace';
+    c.fillText(marker,p.x,p.y-67);
+  }
 }
 
 function mushroom(c, x, y, s = 1) {
@@ -83,7 +101,7 @@ function window(c, x, y) {
   rect(c, x, y + 17, 33, 3, "#a29478");
   rect(c, x - 5, y + 36, 43, 7, "#b69a79");
 }
-export function drawScene(c, s, now, reduced = false) {
+export function drawScene(c, s, now, reduced = false, world = null) {
   c.imageSmoothingEnabled = false;
   rect(c, 0, 0, 640, 360, "#d3dfbb");
   // The distant lavender sky and layers of forest.
@@ -135,6 +153,15 @@ export function drawScene(c, s, now, reduced = false) {
   oval(c, 75, 266, 10, 4, "#8fae87");
   oval(c, 122, 280, 12, 4, "#94b78a");
   flower(c, 124, 275, 0, 0.65);
+  // A small bank marks the only place to fill the watering can.
+  rect(c,157,280,24,10,'#c4aa7e');
+  for(let j=0;j<4;j++)rect(c,158+j*6,280,1,10,'#a68d66');
+  if(!reduced)for(let j=0;j<3;j++){
+    const r=7+(now/550+j*7)%21;
+    c.globalAlpha=.4*(1-(r-7)/21);c.strokeStyle='#f2f3df';c.lineWidth=1;
+    c.beginPath();c.ellipse(99,268,r,r/3,0,0,Math.PI*2);c.stroke();
+  }
+  c.globalAlpha=1;
   for (let i = 0; i < 7; i++) {
     rect(c, 40 + i * 4, 257 - (i % 3) * 3, 2, 13, "#7f9b77");
     rect(c, 144 + i * 3, 273 - (i % 3) * 5, 2, 14, "#809b72");
@@ -291,7 +318,10 @@ export function drawScene(c, s, now, reduced = false) {
   rect(c, 146, 205, 46, 16, "#e7d5a6");
   c.fillStyle = "#7c8864";
   c.font = "7px monospace";
-  c.fillText("OPEN", 169, 216);
+  c.fillText(s.village?.open === false ? "CLOSED" : "OPEN", 169, 216);
+  rect(c,154,224,28,18,'#9e8363');rect(c,156,225,24,15,'#fff0cb');
+  rect(c,162,229,12,2,'#bba277');rect(c,160,233,16,2,'#bba277');
+  if(s.board?.claimed) {rect(c,172,235,3,3,'#729578');rect(c,175,232,2,4,'#729578');}
   rect(c, 91, 199, 61, 21, "#b69b78");
   rect(c, 87, 195, 69, 5, "#d7bd92");
   rect(c, 100, 221, 8, 8, "#867e61");
@@ -301,9 +331,6 @@ export function drawScene(c, s, now, reduced = false) {
     flower(c, 100 + i * 11, 183, i % 3, 0.8);
   }
   // Fairies, cat, mushrooms, foreground foliage.
-  const bob = reduced ? 0 : Math.round(Math.sin(now / 650) * 1);
-  portrait(c, 356, 211 + bob, s.active);
-  portrait(c, 158, 244 - bob, s.orders?.[0]?.visitor || "flora");
   oval(c, 252, 255, 11, 4, "#a9b58c");
   rect(c, 246, 244, 14, 8, "#e5c49c");
   rect(c, 257, 239, 9, 12, "#e5c49c");
@@ -359,6 +386,40 @@ export function drawScene(c, s, now, reduced = false) {
     rect(c, 225, 281, 2, 2, "#675748");
     oval(c, 204, 280, 7, 11, "#e4bd8b");
     rect(c, 200, 274, 4, 3, "#f7d6a3");
+  }
+  if(world) {
+    const selected=typeof world.selected==='number'?BED_POSITIONS[world.selected]:null;
+    if(selected){c.strokeStyle='#fff3b3';c.lineWidth=2;c.strokeRect(selected.x-2,selected.y-2,selected.w+4,selected.h+4);}
+    if(world.player.target) {
+      const p=world.player.target;c.strokeStyle='#fcf0ae';c.lineWidth=2;
+      c.beginPath();c.ellipse(p.x,p.y,7,3,0,0,Math.PI*2);c.stroke();
+    }
+    const people=s.village.visitors.map(v=>({w:world.npcWalkers.get(v.orderId)||{position:v,facing:1,stride:0,moving:false},id:v.fairy,marker:v.phase==='waiting'?'!':v.phase==='accepted'?'✿':v.phase==='leaving'?'♥':null}));
+    people.push({w:world.player,id:s.active,player:true});
+    people.sort((a,b)=>a.w.position.y-b.w.position.y);
+    for(const p of people)actor(c,p.w,p.id,now,reduced,p.player?s.bouquet:[],p.player?world.action:null,p.marker,p.player&&world.parcel);
+    for(const e of world.effects) {
+      const age=1-e.life/e.total;c.globalAlpha=Math.min(1,e.life*2);
+      if(!reduced)for(let j=0;j<7;j++){
+        const angle=j*Math.PI*2/7;
+        star(c,e.x+Math.cos(angle)*age*20,e.y+Math.sin(angle)*age*13-age*12,e.kind==='water'?'#cff1f2':'#fff3ba');
+      }
+      c.font='bold 10px monospace';c.textAlign='center';c.fillStyle='#335b47';
+      c.fillText(e.label,e.x,e.y-(reduced?16:age*22+10));c.globalAlpha=1;
+    }
+  }
+  if(!reduced) {
+    // Tiny butterflies and chimney smoke keep the garden alive between tasks.
+    for(let j=0;j<2;j++){
+      const x=470+j*62+Math.sin(now/1900+j)*22,y=184+Math.cos(now/1400+j)*12;
+      const wing=Math.sin(now/100+j)>0?4:2;
+      rect(c,x-wing,y,wing,3,j?'#eec1ce':'#f3dda2');rect(c,x+1,y,wing,3,j?'#eec1ce':'#f3dda2');rect(c,x,y,1,4,'#789473');
+    }
+    for(let j=0;j<3;j++){
+      const rise=(now/150+j*10)%35;c.globalAlpha=.25*(1-rise/35);
+      rect(c,372+Math.sin(rise/7)*4,57-rise,7+rise/7,5,'#fff5df');
+    }
+    c.globalAlpha=1;
   }
   const event = (s.day - 1) % 5;
   if (event === 1 && !reduced) {

@@ -32,6 +32,12 @@ The nineteen flowers follow the catalogue order: chamomile, rose, lavender, pans
 
 ## Source-native art and screenshots
 
-`src/art.js` draws the woodland and small world objects on a 640 × 360 integer grid. `src/icons.js` draws pixel item icons as SVG rectangles. The original `assets/rose.svg`, `daisy.svg` and `lavender.svg` remain source-native icons; the rose appears in the brand and favicon.
+`src/art.js` draws the woodland and small world objects on a 640 × 360 integer grid, with walking, watering, floating rewards, butterflies and chimney smoke. `src/icons.js` draws pixel item icons as SVG rectangles. The original `assets/rose.svg`, `daisy.svg` and `lavender.svg` remain source-native botanical icons.
+
+## Shared application icon
+
+Version 3.1 uses the owner's explicitly supplied lotus-and-butterfly image as the application logo. `assets/brand/logo.png` preserves the original 2048 × 2048 RGBA bytes. Unlike the character and flower references, this image was requested for direct use.
+
+`desktop/build-icons.ps1` performs size and format conversion only, preserving transparency: PNGs at 192 and 512 pixels, and `app.ico` containing 16, 32, 48, 64, 128 and 256 pixel frames. The Windows executable, window/taskbar, browser favicon, touch icon, web manifest, page header and README all use this artwork. Re-run the icon script after replacing `logo.png`, then rebuild the EXE.
 
 The JPG files in `docs/` are captures of the running game, including its garden, contextual bed menu, fairy collection and flower market. The generation brief is recorded in [ART-DIRECTION.md](ART-DIRECTION.md).

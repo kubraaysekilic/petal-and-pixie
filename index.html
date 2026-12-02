@@ -9,13 +9,16 @@
       content="Petal & Pixie: peri çiçekçisi, bahçe, atölye ve koleksiyon oyunu."
     />
     <title>Petal & Pixie</title>
-    <link rel="icon" href="assets/rose.svg" />
-    <link rel="stylesheet" href="style.css" />
+    <link rel="icon" href="assets/brand/app.ico" sizes="any" />
+    <link rel="icon" type="image/png" href="assets/brand/icon-192.png" sizes="192x192" />
+    <link rel="apple-touch-icon" href="assets/brand/icon-192.png" />
+    <link rel="manifest" href="site.webmanifest" />
+    <link rel="stylesheet" href="style.css?v=3.1.0" />
   </head>
   <body>
     <header class="topbar">
       <a class="brand" href="index.html"
-        ><img src="assets/rose.svg" alt="" />petal <i>&</i> pixie</a
+        ><img src="assets/brand/icon-192.png" alt="" />petal <i>&</i> pixie</a
       >
       <div class="hud" id="hud"></div>
       <div class="utilities">
@@ -49,6 +52,7 @@
             <div class="scene-frame">
               <div class="scene-toolbar">
                 <span>Çiy Vadisi</span
+                ><button id="shop-state" class="small" aria-pressed="true">Dükkân açık</button
                 ><button id="weather-label" class="weather-button"></button
                 ><button
                   id="garden-tools"
@@ -58,13 +62,13 @@
                 ></button
                 ><button id="end-day" class="small">Günü bitir</button>
               </div>
-              <div class="world-stage">
+              <div class="world-stage" id="world-stage">
                 <canvas
                   id="world"
                   width="640"
                   height="360"
-                  role="img"
-                  aria-label="Çiçek dükkânı ve bahçe. Bir tarha dokunarak seçeneklerini aç."
+                  tabindex="0"
+                  aria-label="Bahçe. WASD veya yön tuşlarıyla yürü; zemine tıklayarak git. E ile yakındaki nesneyi kullan."
                 ></canvas>
                 <div
                   id="plot-hotspots"
@@ -72,7 +76,15 @@
                   role="group"
                   aria-label="Bahçe tarhları"
                 ></div>
+                <button class="pond-hotspot" id="pond-hotspot" data-action="pond" aria-label="Gölete git ve su doldur" title="Gölet · Su doldur" aria-haspopup="dialog"></button>
+                <button class="board-hotspot" data-action="board" aria-label="Özel sipariş panosuna git" title="Özel sipariş panosu"></button>
+                <div id="customer-hotspots" class="plot-hotspots" role="group" aria-label="Bahçedeki müşteriler"></div>
+                <section id="garden-popover" class="garden-popover" role="dialog" aria-modal="false" aria-labelledby="garden-title" hidden>
+                  <button class="bubble-close" data-action="close-bubble" aria-label="Baloncuğu kapat">×</button>
+                  <div id="garden-content"></div>
+                </section>
               </div>
+              <div class="movement-bar"><span><kbd>WASD</kbd> / sol tık · <kbd>E</kbd> etkileşim · <kbd>Esc</kbd> iptal</span><span id="movement-status" role="status" aria-live="polite">Bahçen seni bekliyor.</span></div>
               <div class="scene-actions">
                 <button id="forage">♧ Ormana çık</button
                 ><button id="visitor-event">✉ Gezgin</button
@@ -95,9 +107,11 @@
                 <h2>Siparişler</h2>
                 <span id="day-progress" class="tag"></span>
               </div>
+              <div id="service-streak" class="service-streak"></div>
               <div id="order-list" class="order-list"></div>
               <div id="order-detail" class="order-detail"></div>
               <div id="bouquet" class="bouquet" aria-label="Buket"></div>
+              <button id="prepare-bouquet" class="secondary prepare-button">Tarife göre hazırla</button>
               <div class="two-actions">
                 <button id="clear-bouquet" class="secondary">Buketi çöz</button
                 ><button id="deliver" class="primary">Teslim et</button>
@@ -153,6 +167,11 @@
           <div><h1>Bahçe defteri</h1></div>
           <span id="collection-count" class="tag"></span>
         </div>
+        <section class="card commission-panel">
+          <div class="panel-heading"><h2>Sipariş panosu</h2><button class="small" data-action="day-summary">Gün özeti</button></div>
+          <p id="commission-caption" class="muted"></p>
+          <div id="commission-board" class="commission-grid"></div>
+        </section>
         <div class="journal-columns">
           <section class="card">
             <h2>Günlük işler</h2>
@@ -191,6 +210,6 @@
       </button>
       <div id="dialog-content"></div>
     </dialog>
-    <script type="module" src="src/main.js"></script>
+    <script type="module" src="src/main.js?v=3.1.0"></script>
   </body>
 </html>

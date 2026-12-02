@@ -14,3 +14,7 @@ jobs:
       - run: node --check src/main.js
       - run: node --check src/art.js
       - run: node --check src/icons.js
+      - run: node --check src/navigation.js
+      - run: node --check src/village.js
+      - run: node --check src/garden-ui.js
+      - run: node --check src/commissions.js

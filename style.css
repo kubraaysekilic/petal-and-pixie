@@ -192,7 +192,7 @@ main {
 .scene-frame {
   border: 1px solid #a1b191;
   border-radius: 13px;
-  overflow: hidden;
+  overflow: visible;
   background: #c7d5b0;
   box-shadow: 0 4px 0 #cbd3ba;
 }
@@ -721,6 +721,27 @@ select {
   grid-template-columns: 1fr 1fr 1fr;
   gap: 18px;
 }
+.commission-panel { margin-bottom:18px; }
+.commission-grid { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px; }
+.commission-card { border:1px solid #cdd2b9;border-radius:12px;background:#f7f4e7;padding:16px;display:flex;flex-direction:column;align-items:flex-start; }
+.commission-card.completed { border-color:#719377;background:#e8eddb; }
+.commission-card h3 { font-size:21px;margin:14px 0; }
+.commission-card p { font-size:13px;color:#69785d;margin-top:auto;padding-top:16px; }
+.commission-card > button { width:100%; }
+.commission-flowers { display:flex;flex-wrap:wrap;gap:10px; }
+.commission-flowers > div { display:flex;align-items:center;gap:6px;font-size:13px; }
+.commission-flowers .flower-art { width:42px;height:48px; }
+.commission-flowers small { display:block;margin-top:4px;color:#76866a; }
+.day-totals { display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:20px 0; }
+.day-totals > div { background:#eef0df;border:1px solid #d9dec7;padding:14px;border-radius:10px; }
+.day-totals span { display:block;color:#768168;font-size:12px; }
+.day-totals strong { display:block;font-size:26px;margin-top:5px;font-weight:400; }
+.tomorrow-card { background:#f2e8d2;border-radius:10px;padding:14px;margin:18px 0; }
+.tomorrow-card p { margin-bottom:0; }
+.day-reminder { color:#8c5e45; }
+.board-hotspot { position:absolute;left:22.8%;top:56.9%;width:7.2%;height:12.2%;background:transparent;border:0;border-radius:4px;padding:0; }
+.board-hotspot:hover,.board-hotspot:focus-visible { background:#fff2b72b;outline:2px solid #f8edbc; }
+@media(max-width:760px) { .commission-grid {grid-template-columns:1fr;} }
 .collection {
   margin: 18px 0;
 }
@@ -1181,6 +1202,57 @@ dialog li {
 }
 .world-stage {
   position: relative;
+}
+#world { cursor: crosshair; touch-action: manipulation; }
+#world:focus-visible { outline: 3px solid #56775e; outline-offset: -3px; }
+.scene-toolbar { border-radius: 12px 12px 0 0; gap: 8px; }
+.scene-actions { border-radius: 0 0 12px 12px; overflow: hidden; }
+.movement-bar { display:flex;justify-content:space-between;gap:12px;padding:8px 12px;background:#e9edd9;color:#56654c;font-size:12px; }
+.movement-bar kbd { font-family:inherit;font-weight:700; }
+#movement-status { text-align:right; }
+.pond-hotspot,.customer-hotspot { position:absolute;background:transparent;border:2px solid transparent;pointer-events:auto;padding:0; }
+.pond-hotspot { left:5%;top:66%;width:23%;height:21%;border-radius:50%; }
+.customer-hotspot { width:6.25%;height:15%;border-radius:35%; }
+.pond-hotspot:hover:not(:disabled),.pond-hotspot:focus-visible,.customer-hotspot:hover:not(:disabled),.customer-hotspot:focus-visible { background:#fff4bb1c;border-color:#fff1ac;box-shadow:0 0 0 1px #8e9263; }
+.garden-popover { position:absolute;z-index:40;width:326px;max-width:calc(100% - 12px);padding:16px;background:#fffbec;border:2px solid #9ca87a;border-radius:14px;box-shadow:0 5px 0 #8e987b42,0 10px 24px #3f533e24;color:#344d3b; }
+.garden-popover::after { content:'';position:absolute;bottom:-10px;left:calc(var(--tail-x,50%) - 8px);width:16px;height:16px;background:#fffbec;border-right:2px solid #9ca87a;border-bottom:2px solid #9ca87a;transform:rotate(45deg); }
+.garden-popover h2 { font:24px Georgia;margin:0 24px 12px 0; }
+.garden-popover h3 { font-size:17px;margin:0; }
+.garden-popover p { font-size:14px;line-height:1.5;margin:5px 0 10px; }
+.garden-popover fieldset { padding:0;margin:0;border:0;min-width:0;max-height: min(290px,45vh);overflow:auto;scrollbar-width:thin; }
+.bubble-close { position:absolute;right:8px;top:6px;background:transparent;border:0;font-size:23px;width:32px;height:32px;padding:0;color:#6e765a; }
+.bubble-actions { display:flex;gap:7px;flex-wrap:wrap;margin-top:10px; }
+.bubble-actions button { flex:1 1 auto;font-size:14px;padding:9px 11px;min-height:38px; }
+.garden-popover .plot-seeds { max-height:142px;gap:6px;padding:2px; }
+.garden-popover .seed { padding:6px;gap:5px;font-size:14px;min-height:50px; }
+.garden-popover .seed .flower-art { width:32px;height:38px; }
+.garden-popover .seed small { display:block;font-size:12px;color:#737b60; }
+.garden-popover .plot-preview { padding:7px;gap:10px; }
+.garden-popover .plot-preview .flower-art { width:48px;height:50px; }
+.garden-popover .growth-status { margin-top:10px; }
+.garden-popover .recipe { display:flex;gap:12px;flex-wrap:wrap; }
+.garden-popover .recipe > span { display:flex;align-items:center;gap:4px; }
+.garden-popover .recipe .flower-art { width:35px;height:44px; }
+.garden-popover .approach-status { color:#8b7552;padding:5px 9px;border-radius:6px;background:#f1ead3;font-size:13px; }
+.garden-popover fieldset:disabled { opacity:.65; }
+.garden-popover .tip-caption,.tip-caption { color:#6e7e5b;font-size:12px; }
+.water-level { display:flex;justify-content:space-between;border-bottom:1px solid #dce2c8;padding-bottom:8px; }
+.customer-greeting { display:flex;align-items:center;gap:12px; }
+.customer-greeting .fairy-sprite { width:60px;height:76px;flex-shrink:0; }
+.prepare-button { width:100%;margin-bottom:8px;font-size:13px; }
+.service-streak { font-size:12px;color:#8a7554;margin:3px 0 10px; }
+.order-tab small { display:block;font-size:11px;color:#6b7d64;margin-top:3px; }
+.empty-queue { grid-column:1/-1;font-size:14px;color:#788369;margin:5px 0; }
+.unlock-level { color:#897356;font-size:13px; }
+#shop-state { color:#4b704f;background:#e7ecd5; }
+#shop-state[aria-pressed="false"] { color:#92735d;background:#eee4d5; }
+@media(max-width:560px) {
+  .movement-bar { flex-direction:column;gap:3px;font-size:11px; }
+  #movement-status { text-align:left; }
+  .garden-popover { width:300px;padding:12px; }
+  .garden-popover h2 { font-size:21px;margin-bottom:8px; }
+  .garden-popover fieldset { max-height:31vh; }
+  .scene-toolbar #shop-state { font-size:11px;padding:6px; }
 }
 .plot-hotspots {
   position: absolute;

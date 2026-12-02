@@ -16,12 +16,15 @@ if (-not (Test-Path -LiteralPath $package)) {
 if ((Get-FileHash -LiteralPath $package -Algorithm SHA256).Hash -ne $sdkHash) { throw 'WebView2 SDK checksum mismatch.' }
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 Add-Type -AssemblyName System.Drawing
+# Generate branding before collecting the embedded site files.
+$iconPath = Join-Path $repoRoot 'assets/brand/app.ico'
+if (-not (Test-Path -LiteralPath $iconPath)) { & (Join-Path $PSScriptRoot 'build-icons.ps1') }
 $sdk = Join-Path $CacheDirectory 'sdk'
 if (-not (Test-Path -LiteralPath $sdk)) { [IO.Compression.ZipFile]::ExtractToDirectory($package,$sdk) }
 $payload = Join-Path $CacheDirectory 'game.zip'
 $stream = [IO.File]::Open($payload,[IO.FileMode]::Create)
 $zip = New-Object IO.Compression.ZipArchive($stream,[IO.Compression.ZipArchiveMode]::Create)
-$files = @((Get-Item -LiteralPath (Join-Path $repoRoot 'index.html')), (Get-Item -LiteralPath (Join-Path $repoRoot 'style.css')))
+$files = @((Get-Item -LiteralPath (Join-Path $repoRoot 'index.html')), (Get-Item -LiteralPath (Join-Path $repoRoot 'style.css')), (Get-Item -LiteralPath (Join-Path $repoRoot 'site.webmanifest')))
 $files += Get-ChildItem -LiteralPath (Join-Path $repoRoot 'src'),(Join-Path $repoRoot 'assets') -File -Recurse
 try {
     foreach ($file in ($files | Sort-Object FullName)) {
@@ -39,31 +42,14 @@ $buildText = @"
 using System.Reflection;
 [assembly: AssemblyTitle("Petal & Pixie")]
 [assembly: AssemblyProduct("Petal & Pixie")]
-[assembly: AssemblyVersion("2.1.0.0")]
-[assembly: AssemblyFileVersion("2.1.0.0")]
+[assembly: AssemblyVersion("3.1.0.0")]
+[assembly: AssemblyFileVersion("3.1.0.0")]
 namespace PetalPixie { internal static class BuildInfo {
 internal const string PayloadHash = "$payloadHash";
 internal const int FileCount = $($files.Count);
 } }
 "@
 [IO.File]::WriteAllText($buildInfo,$buildText,[Text.UTF8Encoding]::new($false))
-# Source-native pixel rose matching the game's SVG icon palette.
-$iconPath = Join-Path $CacheDirectory 'petal.ico'
-$bitmap = New-Object Drawing.Bitmap(32,32)
-$graphics = [Drawing.Graphics]::FromImage($bitmap)
-$graphics.Clear([Drawing.Color]::Transparent)
-foreach ($pixel in @(
-    @(15,13,3,17,'#759469'), @(8,20,8,3,'#759469'), @(17,23,7,3,'#759469'),
-    @(10,3,13,12,'#d784a2'), @(7,6,19,7,'#d784a2'), @(11,2,10,3,'#edabc2'),
-    @(8,5,14,7,'#edabc2'), @(11,12,10,5,'#edabc2'), @(10,4,5,3,'#f7cbda'),
-    @(9,7,3,4,'#f7cbda'), @(14,7,5,4,'#d4a65a')
-)) {
-    $brush = New-Object Drawing.SolidBrush([Drawing.ColorTranslator]::FromHtml($pixel[4]))
-    $graphics.FillRectangle($brush,[int]$pixel[0],[int]$pixel[1],[int]$pixel[2],[int]$pixel[3]); $brush.Dispose()
-}
-$icon = [Drawing.Icon]::FromHandle($bitmap.GetHicon())
-$iconFile = [IO.File]::Create($iconPath)
-try { $icon.Save($iconFile) } finally { $iconFile.Dispose(); $icon.Dispose(); $graphics.Dispose(); $bitmap.Dispose() }
 $compiler = Join-Path $env:WINDIR 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
 if (-not (Test-Path -LiteralPath $compiler)) { throw '.NET Framework C# compiler is required on Windows.' }
 $core = Join-Path $sdk 'lib/net462/Microsoft.Web.WebView2.Core.dll'

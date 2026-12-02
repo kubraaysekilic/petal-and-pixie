@@ -1,4 +1,4 @@
-import { SPRITES } from "./sprite-data.js";
+import { SPRITES } from "./sprite-data.js?v=3.1.0";
 export { SPRITES };
 
 // Clipping one original sprite atlas keeps transparent pixels intact in both UI and world.

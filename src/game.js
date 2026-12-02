@@ -10,14 +10,18 @@ import {
   ENCOUNTERS,
   F,
   C,
-} from "./data.js";
-export * from "./data.js";
+} from "./data.js?v=3.1.0";
+export * from "./data.js?v=3.1.0";
+import { freshVillage, validVillage, customer, nearCustomer, tip, finishService } from './village.js?v=3.1.0';
+import { POND, NOTICE_BOARD, distance } from './navigation.js?v=3.1.0';
+import { freshBoard, validBoard, commissions, commissionReady } from './commissions.js?v=3.1.0';
+export { commissions, commissionReady } from './commissions.js?v=3.1.0';
 const countMap = () => Object.fromEntries(FLOWERS.map((f) => [f.id, 0]));
 const int = (v, min = 0, max = 1e9) =>
   Number.isSafeInteger(v) && v >= min && v <= max;
 export const capacity = (s) => 8 + s.upgrades.well * 4;
 export const weather = (s) => WEATHER[(s.day - 1) % WEATHER.length];
-export const level = (s) => 1 + Math.floor(s.xp / 100);
+export const level = (s) => 1 + Math.floor(s.xp / 160);
 export const active = (s) => C(s.active);
 export const owned = (s) => s.unlocked.map(F);
 export const amount = (s, id) => s.stock[id].normal + s.stock[id].star;
@@ -35,6 +39,11 @@ export const result = (ok, message) => ({ ok, message });
 function gain(s, n) {
   s.coins += n;
   s.stats.earned += n;
+  s.daily.income += n;
+}
+function spend(s, n) {
+  s.coins -= n;
+  s.daily.expenses += n;
 }
 function daily(s) {
   s.daily = {
@@ -45,6 +54,9 @@ function daily(s) {
     forages: 0,
     bee: false,
     pet: false,
+    income: 0,
+    expenses: 0,
+    tips: 0,
   };
 }
 function random(seed) {
@@ -58,7 +70,8 @@ export function makeOrder(s) {
   const serial = s.serial++,
     rng = random(serial * 73 + s.day * 137),
     ids = s.unlocked;
-  const visitor = CHARACTERS[(serial + s.day - 2) % CHARACTERS.length];
+  const guests = CHARACTERS.filter(c => c.id !== s.active);
+  const visitor = guests[(serial + s.day - 2) % guests.length];
   const kind =
     ids.length >= 3 && serial % 5 === 0
       ? "variety"
@@ -120,9 +133,11 @@ export function fresh() {
     stats: { harvests: 0, orders: 0, crafts: 0, earned: 0 },
     daily: null,
     log: [],
+    village: freshVillage(),
   };
   s.seeds.chamomile = 8;
   daily(s);
+  s.board = freshBoard(s);
   s.orders = Array.from({ length: 3 }, () => makeOrder(s));
   return s;
 }
@@ -186,6 +201,9 @@ export function water(s, index, now = Date.now()) {
   return log(s, "Tarh sulandı.");
 }
 export function refill(s) {
+  if (distance(s.village.player, POND.shore) > 25)
+    return result(false, "Suluğu doldurmak için göletin yanına git.");
+  if (s.water === capacity(s)) return result(false, "Suluk zaten dolu.");
   s.water = capacity(s);
   return log(s, "Suluk doldu.");
 }
@@ -265,15 +283,16 @@ export function buySeeds(s, id, qty = 5) {
     return result(false, "Önce bu türü açmalısın.");
   const cost = seedCost(s, id, qty);
   if (s.coins < cost) return result(false, "Yeterli yaprak yok.");
-  s.coins -= cost;
+  spend(s, cost);
   s.seeds[id] += qty;
   return log(s, `${qty} ${F(id).name} tohumu alındı.`);
 }
 export function unlockFlower(s, id) {
   const f = F(id);
   if (!f || s.unlocked.includes(id)) return result(false, "Bu tür zaten açık.");
+  if (level(s) < f.level) return result(false, `Bu çiçek için seviye ${f.level} gerekiyor.`);
   if (s.coins < f.unlock) return result(false, "Yeterli yaprak yok.");
-  s.coins -= f.unlock;
+  spend(s, f.unlock);
   s.unlocked.push(id);
   s.seeds[id] += 3;
   return log(s, `${f.name} açıldı. +3 tohum`);
@@ -282,8 +301,9 @@ export function buyCharacter(s, id) {
   const c = C(id);
   if (!c || s.characters.includes(id))
     return result(false, "Bu peri zaten sende.");
+  if (level(s) < c.level) return result(false, `${c.name} için seviye ${c.level} gerekiyor.`);
   if (s.coins < c.price) return result(false, "Yeterli yaprak yok.");
-  s.coins -= c.price;
+  spend(s, c.price);
   s.characters.push(id);
   if (!s.unlocked.includes(c.flower)) s.unlocked.push(c.flower);
   s.seeds[c.flower] += 5;
@@ -403,6 +423,51 @@ export function deliver(s, orderId) {
   s.orders[index] = makeOrder(s);
   return log(s, `${C(o.visitor).name}: Teşekkürler! +${pay} yaprak`);
 }
+export function serveCustomer(s, orderId) {
+  const c = customer(s, orderId);
+  if (!c || c.phase !== 'accepted' || !nearCustomer(s, c))
+    return result(false, "Siparişi al ve teslim için müşterinin yanına git.");
+  const bonus = tip(s, orderId);
+  const delivered = deliver(s, orderId);
+  if (!delivered.ok) return delivered;
+  gain(s, bonus);
+  s.daily.tips += bonus;
+  const gift = finishService(s, c, bonus);
+  if (gift) s.nectar++;
+  const message = `${delivered.message}${bonus ? ` · ${bonus} bahşiş` : ''}${gift ? ' · Servis serisi: +1 nektar' : ''}`;
+  s.log[0] = message;
+  return { ok: true, message, tip: bonus };
+}
+export function prepareBouquet(s, orderId) {
+  const o = s.orders.find(o => o.id === orderId);
+  if (!o) return result(false, 'Sipariş bulunamadı.');
+  const available = structuredClone(s.stock);
+  for (const b of s.bouquet) available[b.id][b.quality]++;
+  const ids = o.kind === 'exact' ? Object.entries(o.items).flatMap(([id,n]) => Array(n).fill(id)) : [];
+  if (o.kind !== 'exact') {
+    const flowers = owned(s).filter(f => (o.kind !== 'color' || f.group === o.color) && amount({stock: available}, f.id));
+    // A premium variety must include a species with a starred flower.
+    if (o.premium) flowers.sort((a,b) => Number(available[b.id].star > 0) - Number(available[a.id].star > 0));
+    for (const f of flowers) {
+      const n = o.kind === 'variety' ? 1 : Math.min(o.size - ids.length, available[f.id].normal + available[f.id].star);
+      ids.push(...Array(n).fill(f.id));
+      if (ids.length === o.size) break;
+    }
+  }
+  const bouquet = [];
+  for (const id of ids) {
+    const quality = available[id].normal ? 'normal' : 'star';
+    if (!available[id][quality]) return result(false, 'Tarife yetecek çiçek yok.');
+    available[id][quality]--; bouquet.push({id,quality});
+  }
+  if (o.premium && !bouquet.some(b => b.quality === 'star')) {
+    const b = bouquet.find(b => available[b.id].star > 0);
+    if (b) { available[b.id].normal++; available[b.id].star--; b.quality = 'star'; }
+  }
+  if (!matches({...s,bouquet}, orderId)) return result(false, 'Tarife yetecek çiçek veya ★ kalite yok.');
+  s.stock = available; s.bouquet = bouquet;
+  return result(true, 'Buket hazır. Müşterine götürebilirsin.');
+}
 export function sell(s, id, quality = "normal", qty = 1) {
   if (
     !F(id) ||
@@ -427,7 +492,7 @@ export function upgrade(s, id) {
   if (!u || lv >= u.costs.length)
     return result(false, "Geliştirme tamamlandı.");
   if (s.coins < u.costs[lv]) return result(false, "Yeterli yaprak yok.");
-  s.coins -= u.costs[lv];
+  spend(s, u.costs[lv]);
   s.upgrades[id]++;
   if (id === "plots") s.plotCount++;
   if (id === "well") s.water = capacity(s);
@@ -437,7 +502,7 @@ export function buyDecor(s, id) {
   const d = DECORATIONS.find((d) => d.id === id);
   if (!d || s.decor.includes(id)) return result(false, "Zaten alındı.");
   if (s.coins < d.price) return result(false, "Yeterli yaprak yok.");
-  s.coins -= d.price;
+  spend(s, d.price);
   s.decor.push(id);
   return log(s, `${d.name} yerleştirildi.`);
 }
@@ -445,7 +510,7 @@ export function buyItem(s, item) {
   const costs = { fertilizer: 15, potion: 20 };
   if (!costs[item] || s.coins < costs[item])
     return result(false, "Yeterli yaprak yok.");
-  s.coins -= costs[item];
+  spend(s, costs[item]);
   s.items[item]++;
   return log(s, "Malzeme alındı.");
 }
@@ -491,7 +556,7 @@ export function forage(s, now = Date.now()) {
 export function rescue(s) {
   if (
     s.rescueDay === s.day ||
-    s.coins >= 3 ||
+    s.coins >= F('chamomile').seed ||
     s.seeds.chamomile > 0 ||
     bagTotal(s) > 0 ||
     s.bouquet.length ||
@@ -508,7 +573,7 @@ export function adopt(s) {
       false,
       s.pet ? "Fındık zaten yanında." : "120 yaprak gerekiyor.",
     );
-  s.coins -= 120;
+  spend(s, 120);
   s.pet = true;
   return log(s, "Fındık bahçeye yerleşti.");
 }
@@ -541,7 +606,7 @@ export function eventChoice(s, choice) {
     last = s.unlocked.at(-1);
   if (choice === "trade") {
     if (s.coins < e.cost) return result(false, `${e.cost} yaprak gerekiyor.`);
-    s.coins -= e.cost;
+    spend(s, e.cost);
     if (day === 0) {
       s.items.potion++;
       s.items.fertilizer++;
@@ -624,10 +689,28 @@ export function nextDay(s) {
   s.day++;
   s.served = 0;
   daily(s);
+  s.board = freshBoard(s);
   s.water = capacity(s);
   if (s.decor.includes("pond")) s.nectar += 3;
   s.orders = Array.from({ length: 3 }, () => makeOrder(s));
+  s.village.visitors = [];
+  s.village.nextArrival = s.village.clock + 1.5;
   return log(s, `${s.day}. gün · ${weather(s).name}`);
+}
+export function deliverCommission(s, id) {
+  if (distance(s.village.player, NOTICE_BOARD) > 20)
+    return result(false, 'Paketi dükkânın yanındaki panoya götür.');
+  if (!commissionReady(s,id)) return result(false, s.board.claimed ? 'Bugünün özel siparişi tamamlandı.' : 'Rafta istenen tür ve kalitede yeterli çiçek yok.');
+  const o = commissions(s).find(o => o.id === id);
+  for (const [flower,qty] of Object.entries(o.items)) s.stock[flower][o.quality] -= qty;
+  s.board.claimed = id;
+  gain(s,o.reward); s.nectar += o.nectar; s.xp += 12;
+  return log(s, `${o.name}: +${o.reward} yaprak, +${o.nectar} nektar`);
+}
+export function daySummary(s) {
+  return { income:s.daily.income, expenses:s.daily.expenses, net:s.daily.income-s.daily.expenses,
+    tips:s.daily.tips, orders:s.daily.orders, harvests:s.daily.harvests, crafts:s.daily.crafts,
+    commission:!!s.board.claimed, balance:s.coins, nextWeather:WEATHER[s.day % WEATHER.length] };
 }
 function validate(s) {
   if (
@@ -753,6 +836,8 @@ function validate(s) {
     s.log.some((x) => typeof x !== "string" || x.length > 300)
   )
     return false;
+  if (!validVillage(s.village, s.orders) || s.village.visitors.some(c => !C(c.fairy)) || !validBoard(s)) return false;
+  if (['income','expenses','tips'].some(k => !int(s.daily[k])) || s.daily.tips > s.daily.income) return false;
   return true;
 }
 export function migrate(old) {
@@ -778,6 +863,7 @@ export function migrate(old) {
   s.stats.orders = old.total;
   s.xp = old.total * 20;
   s.unlocked = ["chamomile", "rose", "lavender"];
+  s.board = freshBoard(s);
   s.upgrades.soil = old.level;
   s.upgrades.plots = 2;
   s.plotCount = 6;
@@ -800,6 +886,10 @@ export function parseSave(raw) {
     if (typeof raw !== "string" || raw.length > 200000) return null;
     const s = JSON.parse(raw);
     if (s?.version === 1) return migrate(s);
+    if (s?.version === 2 && !Object.hasOwn(s, 'village')) s.village = freshVillage();
+    if (s?.version === 2 && Array.isArray(s.unlocked) && !Object.hasOwn(s,'board')) s.board = freshBoard(s);
+    if (s?.version === 2 && s.daily && typeof s.daily === 'object')
+      for (const k of ['income','expenses','tips']) if (!Object.hasOwn(s.daily,k)) s.daily[k] = 0;
     return validate(s) ? s : null;
   } catch {
     return null;

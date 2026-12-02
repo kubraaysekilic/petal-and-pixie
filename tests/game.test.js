@@ -66,19 +66,23 @@ test("seed buying and unlock costs cannot overspend or duplicate unlock", () => 
   const s = G.fresh();
   assert.equal(G.buySeeds(s, "rose").ok, false);
   assert.equal(G.unlockFlower(s, "rose").ok, false);
-  s.coins = 100;
+  s.coins = 340;
+  assert.equal(G.unlockFlower(s, "rose").ok, false, 'Coins alone do not bypass shop level');
+  s.xp = 320;
   assert.ok(G.unlockFlower(s, "rose").ok);
   assert.equal(s.coins, 20);
   assert.equal(s.seeds.rose, 3);
   assert.equal(G.unlockFlower(s, "rose").ok, false);
   assert.equal(G.buySeeds(s, "rose", 5).ok, false);
   assert.ok(G.buySeeds(s, "rose", 1).ok);
-  assert.equal(s.coins, 15);
+  assert.equal(s.coins, 8);
 });
 test("purchased character unlocks signature, gives seeds, must be equipped", () => {
   const s = G.fresh();
-  s.coins = 200;
-  G.buyCharacter(s, "lale");
+  s.coins = 720;
+  assert.equal(G.buyCharacter(s, "lale").ok, false);
+  s.xp = 480;
+  assert.ok(G.buyCharacter(s, "lale").ok);
   assert.equal(s.coins, 70);
   assert.ok(s.unlocked.includes("rose"));
   assert.equal(s.seeds.rose, 5);
@@ -92,9 +96,10 @@ test("daily power is shared across character switching", () => {
   assert.equal(G.power(s, 100).ok, false);
   grow(s);
   assert.ok(G.power(s, 101).ok);
-  s.coins = 500;
-  G.buyCharacter(s, "lale");
-  G.equip(s, "lale");
+  s.coins = 700;
+  s.xp = 480;
+  assert.ok(G.buyCharacter(s, "lale").ok);
+  assert.ok(G.equip(s, "lale").ok);
   assert.equal(G.power(s, 102).ok, false);
   assert.equal(s.stock.rose.star, 0);
 });
@@ -281,12 +286,12 @@ test("five encounters have distinct rewards and reject unaffordable trades atomi
 test("character and weather bonuses affect actual costs, growth and sale value", () => {
   const s = G.fresh();
   s.active = "defne";
-  assert.equal(G.seedCost(s, "chamomile", 5), 12);
+  assert.equal(G.seedCost(s, "chamomile", 5), 20);
   s.day = 3;
-  assert.equal(G.seedCost(s, "chamomile", 5), 11);
+  assert.equal(G.seedCost(s, "chamomile", 5), 17);
   s.day = 1;
   s.active = "nil";
-  assert.equal(G.growthTime(s, "chamomile"), 9000);
+  assert.equal(G.growthTime(s, "chamomile"), 18000);
   s.active = "amber";
   s.items.tea = 1;
   const before = s.coins;
@@ -312,8 +317,9 @@ test("all new generated orders are achievable with unlocked species", () => {
 test("save round trip preserves timers, paid unlocks and reserved stock", () => {
   const s = G.fresh();
   grow(s);
-  s.coins = 300;
-  G.buyCharacter(s, "lale");
+  s.coins = 700;
+  s.xp = 480;
+  assert.ok(G.buyCharacter(s, "lale").ok);
   s.stock.rose.star = 2;
   G.addFlower(s, "rose", "star");
   assert.deepEqual(G.parseSave(JSON.stringify(s)), s);

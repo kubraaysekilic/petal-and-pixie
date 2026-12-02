@@ -1,7 +1,11 @@
-import { itemArt } from "./icons.js";
-import * as G from "./game.js";
-import { drawScene, BED_POSITIONS } from "./art.js";
-import { spriteMarkup, preloadSprites } from "./sprites.js";
+import { itemArt } from "./icons.js?v=3.1.0";
+import * as G from "./game.js?v=3.1.0";
+import { drawScene } from "./art.js?v=3.1.0";
+import * as N from './navigation.js?v=3.1.0';
+import * as V from './village.js?v=3.1.0';
+import { menuMarkup, recipeMarkup } from "./garden-ui.js?v=3.1.0";
+const { BED_POSITIONS } = N;
+import { spriteMarkup, preloadSprites } from "./sprites.js?v=3.1.0";
 const $ = (id) => document.getElementById(id),
   KEY = "petal-and-pixie-v2";
 const esc = (x) =>
@@ -49,6 +53,10 @@ selected = state.orders[0].id;
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const canvas = $("world"),
   ctx = canvas.getContext("2d");
+let player = N.walker(state.village.player), npcWalkers = new Map(), tasks = [], action = null, effects = [];
+const keys = new Set();
+let menuReady = null;
+const worldState = () => ({ player, npcWalkers, effects, action, selected: gardenMenu, parcel:tasks[0]?.kind==='parcel' });
 preloadSprites();
 function save() {
   try {
@@ -92,10 +100,10 @@ const art = (id, label = true) =>
 const avatar = (id, cls = "") => spriteMarkup("fairy", id, G.C(id).name, cls);
 const button = (action, id, text, disabled = false, cls = "small") =>
   `<button class="${cls}" data-action="${action}" data-id="${id}" ${disabled ? "disabled" : ""}>${text}</button>`;
-function modal(html, context = null) {
+function modal(html) {
+  cancelWalk();
+  closeBubble();
   const restoreFocus = $("dialog-content").contains(document.activeElement);
-  gardenMenu = context;
-  $("dialog").classList.toggle("garden-dialog", context !== null);
   $("dialog-content").innerHTML = html;
   const title = $("dialog-content").querySelector("h2");
   if (title) title.id = "dialog-title";
@@ -108,7 +116,7 @@ function modal(html, context = null) {
     ).focus({ preventScroll: true });
 }
 function close() {
-  gardenMenu = null;
+  closeBubble();
   $("dialog").close();
 }
 function execute(fn, ...args) {
@@ -122,7 +130,8 @@ function execute(fn, ...args) {
   return r;
 }
 function go(to) {
-  if ($("dialog").open) close();
+  close();
+  cancelWalk();
   view = to;
   document
     .querySelectorAll(".view")
@@ -155,7 +164,7 @@ function render() {
   if (view === "fairies") renderFairies();
   if (view === "workshop") renderWorkshop();
   if (view === "journal") renderJournal();
-  if (gardenMenu !== null && $("dialog").open) renderGardenMenu(gardenMenu);
+  if (gardenMenu !== null) renderGardenMenu(gardenMenu);
   if (action)
     Array.from(
       ($("dialog").open ? $("dialog") : document).querySelectorAll(
@@ -195,35 +204,34 @@ function renderGarden() {
   $("player-card").innerHTML =
     `${avatar(c.id, "avatar")}<div><h2>${c.name}</h2><p>${c.passive}</p><button data-action="power" class="small" ${state.skillDay === state.day ? "disabled" : ""} title="${c.detail}">${c.skill}${state.skillDay === state.day ? " · kullanıldı" : ""}</button><br><button data-action="go" data-id="fairies" class="small" style="margin-top:7px">Periyi değiştir</button></div>`;
   $("day-progress").textContent = `${state.served}/4`;
-  $("order-list").innerHTML = state.orders
-    .map(
-      (o) =>
-        `<button class="order-tab" data-action="order" data-id="${o.id}" aria-pressed="${o.id === selected}">${avatar(o.visitor)}${G.C(o.visitor).name}${o.premium ? "<b>★</b>" : ""}</button>`,
-    )
-    .join("");
-  const o = state.orders.find((o) => o.id === selected);
-  let recipe =
-    o.kind === "exact"
-      ? `<div class="recipe">${Object.entries(o.items)
-          .map(([id, n]) => `<span>${art(id)} ×${n}</span>`)
-          .join("")}</div>`
-      : `<p class="order-rule">${o.kind === "color" ? `${o.size} adet ${o.color} çiçek` : `${o.size} farklı türden birer çiçek`}</p>`;
-  $("order-detail").innerHTML =
-    `<h3>${o.kind === "exact" ? "Özel buket" : o.kind === "color" ? "Renk buketi" : "Bahçe seçkisi"}</h3>${recipe}<div class="price">${o.premium ? "★ En az 1 kaliteli çiçek · " : ""}${G.matches(state, selected) ? `${G.reward(state, o)} yaprak` : "Çiçek değeri + sipariş primi"}</div>`;
-  $("bouquet").innerHTML = Array.from(
-    { length: Math.max(o.size, state.bouquet.length) },
-    (_, i) => {
-      const b = state.bouquet[i];
-      return `<span class="slot">${b ? art(b.id) + (b.quality === "star" ? "<b>★</b>" : "") : "+"}</span>`;
-    },
-  ).join("");
-  $("clear-bouquet").disabled = !state.bouquet.length;
-  $("deliver").disabled = !G.matches(state, selected);
+
+  const visiting = state.orders.filter(o => V.customer(state,o.id));
+  selected = V.selectedOrder(state, selected);
+  $('shop-state').textContent = state.village.open ? 'Dükkân açık' : 'Dükkân kapalı';
+  $('shop-state').setAttribute('aria-pressed', String(state.village.open));
+  $('service-streak').textContent = state.village.streak ? `✦ ${state.village.streak} hızlı servis · Toplam ${state.village.tips} bahşiş` : 'Her 3 hızlı serviste +1 nektar';
+  $('order-list').innerHTML = visiting.map(o => {
+    const c = V.customer(state,o.id);
+    return `<button class="order-tab" data-action="order" data-id="${o.id}" aria-pressed="${o.id === selected}" ${c.phase === 'arriving' ? 'disabled' : ''}>${avatar(o.visitor)}<span>${G.C(o.visitor).name}<small>${c.phase === 'arriving' ? 'Yolda' : c.phase === 'waiting' ? 'Karşıla' : 'Sipariş alındı'}</small></span></button>`;
+  }).join('') || '<p class="empty-queue">'+(state.village.open ? 'Patikadan ilk müşterin geliyor.' : 'Yeni müşteri gelmesi için dükkânı aç.')+'</p>';
+  const o = state.orders.find(o => o.id === selected), visitor = V.customer(state,selected), accepted = visitor?.phase === 'accepted';
+  $('order-detail').innerHTML = accepted
+    ? `<h3>${o.kind === 'exact' ? 'Özel buket' : o.kind === 'color' ? 'Renk buketi' : 'Bahçe seçkisi'}</h3>${recipeMarkup(o)}<div class="price">${o.premium ? '★ En az 1 kaliteli çiçek · ' : ''}${G.matches(state,selected) ? G.reward(state,o)+' yaprak' : 'Çiçek değeri + sipariş primi'}</div><p class="tip-caption">Hızlı servis: <span data-tip="${selected}">${V.tip(state,selected)}</span> yaprak bahşiş</p>`
+    : visitor?.phase === 'waiting' ? `<p>${G.C(o.visitor).name} seni bekliyor.</p>${button('order',selected,'Müşteriyi karşıla',false,'primary')}` : '<p class="muted">Müşterine tıkla, yanına gidip siparişini al.</p>';
+  $('bouquet').innerHTML = Array.from({length:Math.max(o.size,state.bouquet.length)},(_,i) => {
+    const b = state.bouquet[i]; return `<span class="slot">${b ? art(b.id)+(b.quality === 'star' ? '<b>★</b>' : '') : '+'}</span>`;
+  }).join('');
+  $('clear-bouquet').disabled = !state.bouquet.length;
+  $('prepare-bouquet').disabled = !accepted;
+  $('deliver').disabled = !accepted || !G.matches(state,selected) || !!action;
+  $('deliver').textContent = 'Müşteriye götür';
+  renderCustomerHotspots();
+
   const chapter = G.CHAPTERS[state.chapter];
   $("chapter-card").innerHTML = chapter
     ? `<h3>${chapter.name}</h3><progress max="${chapter.target}" value="${G.goalValue(state, chapter.kind)}"></progress><div class="row"><p>${Math.min(chapter.target, G.goalValue(state, chapter.kind))}/${chapter.target} · ${chapter.reward} yaprak + iksir</p>${button("chapter", "", G.goalValue(state, chapter.kind) >= chapter.target ? "Ödülü al" : "Devam ediyor", G.goalValue(state, chapter.kind) < chapter.target)}</div>`
     : "<h3>Vadinin çiçekçisi ✿</h3><p>Tüm bölümler tamamlandı. Koleksiyonun büyümeye devam ediyor.</p>";
-  drawScene(ctx, state, Date.now(), reduced);
+  drawScene(ctx, state, Date.now(), reduced, worldState());
 }
 function canCare(b, now = Date.now()) {
   return (
@@ -260,75 +268,165 @@ function renderHotspots() {
   ).join("");
   gardenStamp = gardenStatus();
 }
-function renderGardenMenu(index) {
-  const water = `${state.water}/${G.capacity(state)}`;
-  if (index === "tools") {
-    modal(
-      `<h2>Suluk & araçlar</h2><p>Suluk: ${water}</p><div class="dialog-actions">${button("refill", "", "Suyu doldur", state.water === G.capacity(state), "primary")}${button("water-all", "", "Hepsini sula", !state.water || !state.beds.some((b) => G.status(b) === "thirsty"), "secondary")}${button("harvest-all", "", "Hepsini topla", !state.beds.some((b) => G.status(b) === "ready"), "secondary")}${button("go", "market", "Tohum al", false, "secondary")}</div>`,
-      "tools",
-    );
-    return;
+
+function pointFor(context) {
+  if (context === 'board') return N.NOTICE_BOARD;
+  if (context === 'pond') return N.POND.shore;
+  if (typeof context === 'number') return N.bedPoint(context);
+  if (context === 'forest') return {x:40,y:333};
+  if (context === 'hive') return {x:555,y:213};
+  if (typeof context === 'string' && context.startsWith('customer:')) {
+    const c = V.customer(state,Number(context.split(':')[1]));
+    return c ? {x:c.x+31,y:Math.min(345,c.y+5)} : null;
   }
-  if (!Number.isInteger(index) || index < 0 || index >= state.beds.length)
-    return;
-  const b = state.beds[index],
-    now = Date.now(),
-    status = G.status(b, now);
-  let html = `<h2>Tarh ${index + 1}</h2>`;
-  if (index >= state.plotCount) {
-    const cost = G.UPGRADES.find((u) => u.id === "plots").costs[
-      state.upgrades.plots
-    ];
-    html += `<div class="plot-preview">${itemArt("plots")}<div><h3>Bahçeni büyüt</h3><p>Sıradaki tarh: ${state.plotCount + 1} · ${state.plotCount}/8 açık</p></div></div><div class="dialog-actions">${button("buy-plot", "", `${cost} yaprak · Yeni tarh aç`, state.coins < cost, "primary")}</div>`;
-  } else if (status === "empty") {
-    if (!state.unlocked.includes(seed)) seed = state.unlocked[0];
-    html += `<p class="plot-caption">Ne yetiştirelim?</p><div class="plot-seeds">${G.owned(
-      state,
-    )
-      .map(
-        (f) =>
-          `<button class="seed" data-action="seed" data-id="${f.id}" aria-pressed="${seed === f.id}">${art(f.id, false)}<span>${f.name}<br><small>${state.seeds[f.id]} tohum</small></span></button>`,
-      )
-      .join(
-        "",
-      )}</div><div class="dialog-actions">${button("plant", index, `${G.F(seed).name} ek`, !state.seeds[seed], "primary")}${button("go", "market", "Tohum al", false, "secondary")}</div>`;
-  } else {
-    const labels = {
-      thirsty: "Su bekliyor",
-      growing: "Büyüyor",
-      ready: "Hasada hazır",
-    };
-    html += `<div class="plot-preview">${art(b.id)}<div><h3>${G.F(b.id).name}</h3><p>${labels[status]}${b.quality ? " · ★ Kaliteli" : ""}</p></div></div>`;
-    if (status === "thirsty") {
-      html += `<p>Suluk: ${water}</p><div class="dialog-actions">${button("water", index, "Sula", !state.water, "primary")}${button("refill", "", "Suyu doldur", state.water === G.capacity(state), "secondary")}</div>`;
-    } else if (status === "ready") {
-      html += `<div class="dialog-actions">${button("harvest", index, "Hasat et", false, "primary")}</div>`;
-    } else {
-      html += `<div class="growth-status"><progress data-grow="${index}" max="1" value="${Math.max(0, (now - b.startedAt) / (b.readyAt - b.startedAt))}"></progress><span data-remaining="${index}" role="timer">${Math.ceil((b.readyAt - now) / 1000)} sn</span></div><div class="dialog-actions">${button("care", index, b.cared ? "★ Bakımı yapıldı" : "Bakım yap · ★ Kalite", !canCare(b, now), "primary")}${button("fertilizer", index, b.fed ? "Gübrelendi" : `Gübrele · ${state.items.fertilizer} kaldı`, b.fed || !state.items.fertilizer, "secondary")}${button("potion", index, `Hemen büyüt · ${state.items.potion} iksir`, !state.items.potion, "secondary")}</div>${!b.cared && !canCare(b, now) ? '<p class="muted">Filiz biraz büyüyünce bakım yapabilirsin.</p>' : ""}`;
+  return null;
+}
+function walkTo(point) { return N.moveTo(player,point,state.village.visitors); }
+function near(context) {
+  if (String(context).startsWith('customer:')) return V.nearCustomer(state,V.customer(state,Number(context.split(':')[1])));
+  const p = pointFor(context);
+  return !!p && N.distance(player.position,p) < (context === 'pond' ? 23 : 11);
+}
+function closeBubble() {
+  const focused = $('garden-popover').contains(document.activeElement);
+  gardenMenu = null; menuReady = null; $('garden-popover').hidden = true;
+  if (focused) canvas.focus({preventScroll:true});
+}
+function cancelWalk() {
+  keys.clear(); N.stop(player); tasks = []; action = null;
+  $('movement-status').textContent = 'Bahçen seni bekliyor.';
+}
+function resetWorld() {
+  player = N.walker(state.village.player); npcWalkers = new Map(); tasks=[];action=null;effects=[];keys.clear();
+}
+function inspect(context) {
+  cancelWalk();
+  if ($('dialog').open) $('dialog').close();
+  if (!near(context)) {
+    const p = pointFor(context);
+    if (!p || !walkTo(p)) { toast('Buraya giden bir yol yok.'); return; }
+  }
+  gardenMenu = context; menuReady = null;
+  $('movement-status').textContent=near(context)?'İşlem seçebilirsin.':'Yanına gidiliyor…';
+  renderGardenMenu(context);
+  $('garden-popover').querySelector('.bubble-close').focus({preventScroll:true});
+}
+function positionBubble() {
+  if (gardenMenu === null) return;
+  const stage = $('world-stage'), box = $('garden-popover'), r = stage.getBoundingClientRect();
+  let x,y;
+  if (typeof gardenMenu === 'number') { const b=BED_POSITIONS[gardenMenu];x=b.x+b.w/2;y=b.y; }
+  else if (gardenMenu === 'pond') { x=107;y=248; }
+  else { const c=V.customer(state,Number(String(gardenMenu).split(':')[1])); if(!c)return;x=c.x;y=c.y-49; }
+  const ax=x*r.width/640, ay=y*r.height/360;
+  const left=Math.max(6,Math.min(r.width-box.offsetWidth-6,ax-box.offsetWidth/2));
+  let top=ay-box.offsetHeight-16;
+  top=Math.max(8-r.top,Math.min(innerHeight-r.top-box.offsetHeight-8,top));
+  box.style.left=`${left}px`;box.style.top=`${top}px`;
+  box.style.setProperty('--tail-x',`${Math.max(20,Math.min(box.offsetWidth-20,ax-left))}px`);
+}
+function renderGardenMenu(context) {
+  if (!state.unlocked.includes(seed)) seed=state.unlocked[0];
+  const ready=near(context), label=action?.label || (tasks.length ? 'Hazırlanıyor…' : '');
+  const html=menuMarkup(state,context,seed,ready,label);
+  if (!html) { closeBubble();return; }
+  const box=$('garden-popover'), active=document.activeElement;
+  const oldAction=box.contains(active) ? active.dataset.action : null, oldId=active.dataset.id;
+  gardenMenu=context;menuReady=`${ready}:${label}`;
+  $('garden-content').innerHTML=html;box.hidden=false;
+  if (oldAction) {
+    const focus=Array.from(box.querySelectorAll('button')).find(b=>b.dataset.action===oldAction && b.dataset.id===oldId && !b.matches(':disabled'));
+    (focus || box.querySelector('.bubble-close')).focus({preventScroll:true});
+  }
+  positionBubble();
+}
+function queueTask(context, run, label, kind='sparkle') {
+  cancelWalk();
+  tasks=[{context,run,label,kind}];
+  startTask();
+}
+function startTask() {
+  const job=tasks[0];if(!job)return;
+  const p=pointFor(job.context);
+  if (!p || (!near(job.context) && !walkTo(p))) {cancelWalk();toast('Buraya ulaşamıyorum.');return;}
+  $('movement-status').textContent=near(job.context) ? job.label : 'Yanına gidiliyor…';
+  if (gardenMenu!==null) renderGardenMenu(gardenMenu);
+}
+function plotAction(index, fn, label, kind='sparkle', ...args) {
+  queueTask(index,()=>execute(fn,index,...args),label,kind);
+}
+function gardenTour(type) {
+  cancelWalk();closeBubble();
+  const wanted=type==='water'?'thirsty':'ready';
+  tasks=state.beds.flatMap((b,i)=>G.status(b)===wanted ? [{context:i,run:()=>execute(type==='water'?G.water:G.harvest,i),label:type==='water'?'Sulanıyor…':'Toplanıyor…',kind:type==='water'?'water':'harvest'}]:[]);
+  if (!tasks.length) {toast('İşlem bekleyen tarh yok.');return;}
+  if (type==='water') tasks=tasks.slice(0,state.water);
+  if (!tasks.length) {inspect('pond');toast('Önce suluğu doldur.');return;}
+  startTask();
+}
+function renderCustomerHotspots() {
+  $('customer-hotspots').innerHTML=state.village.visitors.filter(c=>['waiting','accepted'].includes(c.phase)).map(c=>`<button class="customer-hotspot" data-action="order" data-id="${c.orderId}" aria-label="${G.C(c.fairy).name}: ${c.phase==='waiting'?'sipariş al':'siparişi göster'}" aria-haspopup="dialog"></button>`).join('');
+  positionCustomers();
+}
+function positionCustomers() {
+  $('customer-hotspots').querySelectorAll('button').forEach(b=>{
+    const c=V.customer(state,Number(b.dataset.id));if(!c)return;
+    b.style.left=`${(c.x-20)/640*100}%`;b.style.top=`${(c.y-50)/360*100}%`;
+  });
+}
+function updateWorld(dt) {
+  let changed=V.tickVillage(state,dt,npcWalkers);
+  const following=tasks[0]?.context ?? gardenMenu;
+  if (!action && String(following).startsWith('customer:') && !near(following)) {
+    const p=pointFor(following);
+    if(p && (!player.target || N.distance(player.target,p)>8)) walkTo(p);
+  }
+  const direction={x:Number(keys.has('d')||keys.has('arrowright'))-Number(keys.has('a')||keys.has('arrowleft')),y:Number(keys.has('s')||keys.has('arrowdown'))-Number(keys.has('w')||keys.has('arrowup'))};
+  const wasMoving=player.moving;
+  if (!action) {
+    const destination=player.target;
+    N.stepWalker(player,dt,direction,82,state.village.visitors);
+    if(destination && !player.moving && player.path.length) walkTo(destination);
+  }
+  if(wasMoving && !player.moving && !tasks.length) $('movement-status').textContent=gardenMenu!==null?'İşlem seçebilirsin.':'Buradasın.';
+  if (tasks.length && !action && near(tasks[0].context)) {
+    N.stop(player); const job=tasks[0];action={...job,left:job.kind==='water'?0.8:0.55};
+    $('movement-status').textContent=job.label;changed=true;
+  }
+  if (action) {
+    action.left-=dt;
+    if(action.left<=0) {
+      const job=tasks.shift(), p=pointFor(job.context)||player.position;action=null;
+      if(near(job.context)) {
+        const r=job.run();
+        if(r?.ok)effects.push({x:p.x,y:p.y-12,kind:job.kind,life:1.4,total:1.4,label:job.kind==='water'?'Su':job.kind==='harvest'?'+ Çiçek':job.kind==='serve'?'Teşekkürler!':'✦'});
+        else tasks=[];
+      } else tasks=[];
+      if(tasks.length)startTask();else $('movement-status').textContent='Tamamlandı.';
+      changed=true;
     }
   }
-  modal(html, index);
+  effects=effects.filter(e=>(e.life-=dt)>0);
+  positionCustomers();
+  if (changed) {save();render();}
+  if (gardenMenu!==null) {
+    const stamp=`${near(gardenMenu)}:${action?.label || (tasks.length?'Hazırlanıyor…':'')}`;
+    if(stamp!==menuReady)renderGardenMenu(gardenMenu);
+    positionBubble();
+  }
 }
-function waterAll() {
-  let n = 0;
-  state.beds.forEach((b, i) => {
-    if (G.status(b) === "thirsty" && G.water(state, i).ok) n++;
-  });
-  save();
-  render();
-  toast(
-    n ? `${n} tarh sulandı.` : "Suya ihtiyacı olan tarh yok veya suluk boş.",
-  );
+function nearestInteraction() {
+  const choices=[{context:'board',point:N.NOTICE_BOARD},{context:'pond',point:N.POND.shore},...BED_POSITIONS.map((b,i)=>({context:i,point:N.bedPoint(i)})),...state.village.visitors.filter(c=>c.phase==='waiting'||c.phase==='accepted').map(c=>({context:`customer:${c.orderId}`,point:c}))];
+  const found=choices.sort((a,b)=>N.distance(player.position,a.point)-N.distance(player.position,b.point))[0];
+  if(found && N.distance(player.position,found.point)<48) {
+    if(found.context==='board') openBoard(); else inspect(found.context);
+  } else toast('Bir tarha, gölete, panoya veya müşteriye yaklaş.');
 }
-function harvestAll() {
-  let n = 0;
-  state.beds.forEach((b, i) => {
-    if (G.status(b) === "ready" && G.harvest(state, i).ok) n++;
-  });
-  save();
-  render();
-  toast(n ? `${n} tarh toplandı.` : "Henüz hazır çiçek yok.");
+function openBoard() {
+  closeBubble();
+  queueTask('board',()=>{go('journal');return {ok:true};},'Panoya bakılıyor…');
 }
+
 function renderInventory() {
   const quality = starStock ? "star" : "normal",
     list = G.owned(state).filter((f) => state.stock[f.id][quality] > 0);
@@ -362,7 +460,7 @@ function renderMarket() {
       G.FLOWERS.filter((f) => !state.unlocked.includes(f.id))
         .map((f) => {
           const c = G.CHARACTERS.find((c) => c.flower === f.id);
-          return `<article class="shop-card">${art(f.id)}<h3>${f.name}</h3><p>${c ? `${c.name} ile de açılabilir.` : "Çiçek koleksiyonuna yeni bir tür."} 3 tohum dahil.</p><div class="details">${f.time} sn · tohum ${f.seed} ◈ · satış ${f.value} ◈</div>${button("unlock", f.id, `${f.unlock} ◈ · Türü aç`, state.coins < f.unlock, "primary")}</article>`;
+          return `<article class="shop-card">${art(f.id)}<h3>${f.name}</h3><p>${c ? `${c.name} ile de açılabilir.` : "Çiçek koleksiyonuna yeni bir tür."} 3 tohum dahil.</p><div class="details">${f.time} sn · tohum ${f.seed} ◈ · satış ${f.value} ◈<br>Seviye ${f.level} gerekli</div>${button("unlock", f.id, `${f.unlock} ◈ · Türü aç`, state.coins < f.unlock || G.level(state) < f.level, "primary")}</article>`;
         })
         .join("") || "<p>Tüm türler açık!</p>";
   if (market === "upgrades")
@@ -385,7 +483,7 @@ function renderFairies() {
     `${state.characters.length}/${G.CHARACTERS.length} peri`;
   $("fairy-grid").innerHTML = G.CHARACTERS.map((c) => {
     const has = state.characters.includes(c.id);
-    return `<article class="fairy-card">${avatar(c.id)}<div class="fairy-info"><h3>${c.name}${state.active === c.id ? "<span>✧</span>" : ""}</h3><p>${c.passive}</p><div class="signature">${art(c.flower, false)}${G.F(c.flower).name} +5 tohum</div><div class="skill-text"><b>${c.skill}</b><br>${c.detail}</div>${button(has ? "equip" : "buy-character", c.id, state.active === c.id ? "Seçili" : has ? "Periyi seç" : `${c.price} ◈ · Aç`, state.active === c.id || (!has && state.coins < c.price), state.active === c.id ? "selected" : has ? "secondary" : "primary")}</div></article>`;
+    return `<article class="fairy-card">${avatar(c.id)}<div class="fairy-info"><h3>${c.name}${state.active === c.id ? "<span>✧</span>" : ""}</h3><p>${c.passive}</p>${has ? "" : `<p class="unlock-level">Seviye ${c.level} gerekli</p>`}<div class="signature">${art(c.flower, false)}${G.F(c.flower).name} +5 tohum</div><div class="skill-text"><b>${c.skill}</b><br>${c.detail}</div>${button(has ? "equip" : "buy-character", c.id, state.active === c.id ? "Seçili" : has ? "Periyi seç" : `${c.price} ◈ · Aç`, state.active === c.id || (!has && (state.coins < c.price || G.level(state) < c.level)), state.active === c.id ? "selected" : has ? "secondary" : "primary")}</div></article>`;
   }).join("");
 }
 function renderWorkshop() {
@@ -415,6 +513,8 @@ function renderWorkshop() {
       .join("") || '<p class="muted">Raf boş.</p>';
 }
 function renderJournal() {
+  $('commission-caption').textContent=state.board.claimed ? 'Bugünün paketi yola çıktı. Yeni siparişler yarın.' : 'Her gün birini seç. İstenen çiçekleri raftan paketle, panoya götür.';
+  $('commission-board').innerHTML=G.commissions(state).map(o=>`<article class="commission-card ${state.board.claimed===o.id?'completed':''}"><span class="tag">${o.quality==='star'?'★ Kaliteli':'Normal çiçek'}</span><h3>${o.name}</h3><div class="commission-flowers">${Object.entries(o.items).map(([id,n])=>`<div>${art(id,false)}<span>${G.F(id).name}<small>${Math.min(n,state.stock[id][o.quality])}/${n}</small></span></div>`).join('')}</div><p>${o.reward} yaprak · ${o.nectar} nektar · 12 XP</p>${button('commission-deliver',o.id,state.board.claimed===o.id?'✓ Teslim edildi':state.board.claimed?'Yarın yenilenir':'Paketle ve götür',!G.commissionReady(state,o.id),'primary')}</article>`).join('');
   $("collection-count").textContent =
     `${state.unlocked.length}/${G.FLOWERS.length} tür`;
   $("daily-quests").innerHTML = G.dailyQuests(state)
@@ -439,9 +539,13 @@ function renderJournal() {
     state.log.map((x) => `<li>${esc(x)}</li>`).join("") ||
     "<li>Henüz bir işlem yok.</li>";
 }
+function showDaySummary() {
+  const d=G.daySummary(state), pending=G.dailyQuests(state).filter(q=>!q.claimed&&q.value>=q.target).length;
+  modal(`<h2>Gün ${state.day} · Dükkân defteri</h2><div class="day-totals"><div><span>Gelen yaprak</span><strong>+${d.income}</strong></div><div><span>Harcanan</span><strong>−${d.expenses}</strong></div><div><span>Günün farkı</span><strong>${d.net>=0?'+':''}${d.net}</strong></div><div><span>Kasada</span><strong>${d.balance}</strong></div></div><p>${d.orders} buket · ${d.harvests} hasat · ${d.crafts} üretim</p><p>${d.tips} yaprak bahşiş · Özel paket: ${d.commission?'teslim edildi':'tamamlanmadı'}</p>${pending?`<p class="day-reminder">${pending} günlük görev ödülü seni bekliyor.</p>`:''}<div class="tomorrow-card"><strong>Yarın ${d.nextWeather.icon} ${d.nextWeather.name}</strong><p>${d.nextWeather.text}</p>${(state.day+1)%3===0?'<p>Tohumlar %15 indirimli.</p>':''}</div><p class="muted">Tarhlar ve çiçekler korunur. Günlük işler ve pano yenilenir.</p><div class="dialog-actions">${button('next-day','','Ertesi güne geç',state.served<4,'primary')}${button('close','','Bahçede kal',false,'secondary')}</div>${state.served<4?`<p class="muted">Yeni gün için ${4-state.served} buket daha teslim et.</p>`:''}`);
+}
 function help() {
   modal(
-    `<h2>Nasıl oynanır?</h2><div class="help-section"><h3>Bahçe</h3><p>Sahnedeki bir tarha dokun. Açılan menüden tohum seçip ek, ardından sula. Suluk düğmesinden su doldurabilir ve toplu işlem yapabilirsin. Büyümenin üçte biri geçince bakım yaparsan ★ kaliteli çiçek yetişir. Solma ve kaybetme yok.</p><h3>Buketler & para</h3><p>Bir sipariş seç, raftan istenen çiçekleri bukete ekle. Renk siparişinde aynı renkteki türler; seçkide farklı türler gerekir. ★ sipariş için en az bir kaliteli çiçek kullan. Yanlış buketi çözmek çiçeklerini geri verir.</p><h3>Pazar & periler</h3><p>Tohumlar tüketilir. Tür açmak 3 tohum, peri açmak o perinin çiçeğini ve 5 tohumu verir. Bir periyi seçince pasif özelliği etkinleşir. Günlük yetenek tüm periler için ortaktır: değiştirerek aynı gün tekrar kullanılamaz.</p><h3>Yeni gün</h3><p>4 teslimattan sonra günü bitirebilirsin. Günlük işleri ve balı toplamayı unutma. Hava sırayla güneş, yağmur, rüzgâr, ay ışığı ve şenlik olur. Etkisini görmek için havaya dokun. Her üçüncü gün tohumlar %15 indirimli. Ekili tarhlar korunur.</p><h3>Kaynaklar</h3><p>Hasat nektar verir. Normal çiçekleri atölyede gübre, iksir, çay ve parfüme çevir. Orman gezisi 45 saniyede bir kaynak getirir; parasız kaldığında da çalışır. Karakter ve suluk hızları sulama anında hesaplanır.</p><h3>Kayıt</h3><p>Bu tarayıcıda otomatik saklanır. Ayarlardan yedek indirip geri yükleyebilirsin. Tab ve Enter ile tüm oyun kontrolleri kullanılabilir.</p></div>`,
+    `<h2>Nasıl oynanır?</h2><div class="help-section"><h3>Bahçe</h3><p>WASD / yön tuşlarıyla veya zemine sol tıklayarak yürü. Bir tarha tıklayınca peri yanına gider ve baloncuk açılır. E ile yakınındaki nesneyi kullan, Esc ile yürüyüşü veya işlemi iptal et. Suluğu soldaki göletin kıyısında doldur. Toplu işlemlerde tarhlar sırayla ziyaret edilir. Büyümenin üçte biri geçince bakım yaparsan ★ kaliteli çiçek yetişir. Solma ve kaybetme yok.</p><h3>Buketler & para</h3><p>Patikadan gelen müşterine tıkla ve siparişini al. Raftan çiçekleri seç veya tarife göre buketi hazırla, sonra müşterine götür. İlk 90 saniyede teslimat 5–8 yaprak bahşiş verir; 180 saniyeye kadar 2 yaprak. Geç kalınca müşteri gitmez; normal ödeme korunur. Her 3 hızlı serviste 1 nektar kazanırsın. Dükkân kapalıyken yeni müşteri gelmez. Diğer ekranlarda ve pencerelerde müşteri saati durur. Renk siparişinde aynı renkteki türler; seçkide farklı türler gerekir. ★ sipariş için en az bir kaliteli çiçek kullan. Yanlış buketi çözmek çiçeklerini geri verir.</p><h3>Pazar & periler</h3><p>Tohumlar tüketilir. Yeni tür ve periler yaprak ve dükkân seviyesi gerektirir; her 160 deneyimde bir seviye kazanırsın. Tür açmak 3 tohum, peri açmak imza çiçeğini ve 5 tohumu verir. Bir periyi seçince pasif özelliği etkinleşir. Günlük yetenek tüm periler için ortaktır: değiştirerek aynı gün tekrar kullanılamaz.</p><h3>Özel siparişler</h3><p>Dükkânın yanındaki panoda her gün üç teklif var; günde birini tamamlayabilirsin. Normal ve kaliteli çiçek şartlarına dikkat et. Paketi hazırlayınca peri panoya götürür. Defterdeki Gün özeti, kazançlarını ve yarının havasını gösterir.</p><h3>Yeni gün</h3><p>4 teslimattan sonra günü bitirebilirsin. Günlük işleri ve balı toplamayı unutma. Hava sırayla güneş, yağmur, rüzgâr, ay ışığı ve şenlik olur. Etkisini görmek için havaya dokun. Her üçüncü gün tohumlar %15 indirimli. Ekili tarhlar korunur.</p><h3>Kaynaklar</h3><p>Hasat nektar verir. Normal çiçekleri atölyede gübre, iksir, çay ve parfüme çevir. Orman gezisi 45 saniyede bir kaynak getirir; parasız kaldığında da çalışır. Karakter ve suluk hızları sulama anında hesaplanır.</p><h3>Kayıt</h3><p>Bu tarayıcıda otomatik saklanır. Ayarlardan yedek indirip geri yükleyebilirsin. Tab ve Enter ile tüm oyun kontrolleri kullanılabilir.</p></div>`,
   );
 }
 function settings() {
@@ -458,25 +562,32 @@ const handlers = {
     if (id === "market") market = "seeds";
     go(id);
   },
-  order: (id) => {
-    selected = Number(id);
-    renderGarden();
+
+  order: (id) => { selected=Number(id);inspect(`customer:${id}`);render(); },
+  inspect: (id) => inspect(Number(id)),
+  'close-bubble': () => {cancelWalk();closeBubble();},
+  pond: () => inspect('pond'),
+  board: openBoard,
+  'day-summary': showDaySummary,
+  'commission-deliver': id => {
+    go('garden');
+    queueTask('board',()=>execute(G.deliverCommission,id),'Paket teslim ediliyor…','parcel');
   },
-  inspect: (id) => renderGardenMenu(Number(id)),
-  "garden-tools": () => renderGardenMenu("tools"),
-  refill: () => execute(G.refill),
-  "water-all": waterAll,
-  "harvest-all": harvestAll,
-  "buy-plot": () => {
-    const r = execute(G.upgrade, "plots");
-    if (r.ok) renderGardenMenu(state.plotCount - 1);
-  },
-  plant: (id) => execute(G.plant, Number(id), seed),
-  water: (id) => execute(G.water, Number(id)),
-  harvest: (id) => execute(G.harvest, Number(id)),
-  care: (id) => execute(G.care, Number(id)),
-  fertilizer: (id) => execute(G.useItem, Number(id), "fertilizer"),
-  potion: (id) => execute(G.useItem, Number(id), "potion"),
+  'garden-tools': () => inspect('pond'),
+  refill: () => queueTask('pond',()=>execute(G.refill),'Su dolduruluyor…','water'),
+  'water-all': () => gardenTour('water'),
+  'harvest-all': () => gardenTour('harvest'),
+  'buy-plot': () => queueTask(gardenMenu,()=>{const r=execute(G.upgrade,'plots');if(r.ok)inspect(state.plotCount-1);return r;},'Tarh hazırlanıyor…'),
+  plant: id => plotAction(Number(id),G.plant,'Tohum ekiliyor…','sparkle',seed),
+  water: id => plotAction(Number(id),G.water,'Sulanıyor…','water'),
+  harvest: id => plotAction(Number(id),G.harvest,'Çiçekler toplanıyor…','harvest'),
+  care: id => plotAction(Number(id),G.care,'Bakım yapılıyor…'),
+  fertilizer: id => plotAction(Number(id),G.useItem,'Gübreleniyor…','sparkle','fertilizer'),
+  potion: id => plotAction(Number(id),G.useItem,'Çiçek açıyor…','sparkle','potion'),
+  greet: id => queueTask(`customer:${id}`,()=>execute(V.greet,Number(id)),'Merhaba…','serve'),
+  prepare: id => execute(G.prepareBouquet,Number(id)),
+  serve: id => queueTask(`customer:${id}`,()=>execute(G.serveCustomer,Number(id)),'Buket teslim ediliyor…','serve'),
+
   info: (id) => {
     const b = state.beds[Number(id)];
     toast(
@@ -531,6 +642,7 @@ const handlers = {
     ),
   "reset-confirm": () => {
     state = G.fresh();
+    resetWorld();
     seed = "chamomile";
     selected = state.orders[0].id;
     save();
@@ -542,6 +654,7 @@ const handlers = {
   "next-day": () => {
     const r = execute(G.nextDay);
     if (r.ok) {
+      resetWorld();
       close();
       go("garden");
     }
@@ -549,6 +662,7 @@ const handlers = {
   "import-confirm": () => {
     if (pendingImport) {
       state = pendingImport;
+      resetWorld();
       pendingImport = null;
       seed = state.unlocked[0];
       selected = state.orders[0].id;
@@ -572,7 +686,9 @@ document.addEventListener("click", (e) => {
     handlers[b.dataset.action](b.dataset.id);
 });
 $("clear-bouquet").onclick = () => execute(G.clearBouquet);
-$("deliver").onclick = () => execute(G.deliver, selected);
+$('deliver').onclick = () => handlers.serve(selected);
+$('prepare-bouquet').onclick = () => execute(G.prepareBouquet,selected);
+$('shop-state').onclick = () => {state.village.open=!state.village.open;save();render();toast(state.village.open?'Dükkân açıldı.':'Yeni müşteri alımı durdu. Bekleyenleri ağırlayabilirsin.');};
 $("star-stock").onchange = (e) => {
   starStock = e.target.checked;
   renderInventory();
@@ -581,8 +697,8 @@ $("craft-flower").onchange = (e) => {
   craftFlower = e.target.value;
   renderWorkshop();
 };
-$("forage").onclick = () => execute(G.forage);
-$("honey").onclick = () => execute(G.collectHoney);
+$("forage").onclick = () => queueTask("forest",()=>execute(G.forage),"Ormanda toplanıyor…","harvest");
+$("honey").onclick = () => queueTask("hive",()=>execute(G.collectHoney),"Bal toplanıyor…","harvest");
 $("visitor-event").onclick = () => {
   const e = G.encounter(state);
   modal(
@@ -598,10 +714,7 @@ $("pet").onclick = () =>
         .join("") || "<p>Rafta normal çiçek yok.</p>"
     }</div>`,
   );
-$("end-day").onclick = () =>
-  modal(
-    `<h2>Gün ${state.day} tamamlandı</h2><p>${state.served} buket · ${state.daily.harvests} hasat · ${state.daily.crafts} üretim</p><p>Yarın: ${G.WEATHER[state.day % 5].name}. Alınmamış günlük ödüller yenilenir; tarhlar ve çiçekler korunur.</p><div class="dialog-actions">${button("next-day", "", "Ertesi güne geç", false, "primary")}${button("close", "", "Biraz daha kal", false, "secondary")}</div>`,
-  );
+$("end-day").onclick = showDaySummary;
 $("weather-label").onclick = () =>
   modal(
     `<h2>${G.weather(state).icon} ${G.weather(state).name}</h2><p>${G.weather(state).text}</p>${state.day % 3 === 0 ? "<p>Bugün tohumlar %15 indirimli.</p>" : ""}`,
@@ -609,9 +722,7 @@ $("weather-label").onclick = () =>
 $("help").onclick = help;
 $("settings").onclick = settings;
 $("close-dialog").onclick = close;
-$("dialog").addEventListener("close", () => {
-  gardenMenu = null;
-});
+
 $("audio").onclick = () => {
   sound = !sound;
   $("audio").setAttribute("aria-pressed", String(sound));
@@ -636,14 +747,42 @@ document.addEventListener("change", async (e) => {
     `<h2>Yedeği yükle?</h2><p>Gün ${parsed.day} · ${parsed.coins} yaprak. Bu tarayıcıdaki ilerlemenin yerini alacak.</p><div class="dialog-actions">${button("export", "", "Önce mevcut yedeği indir", false, "secondary")}${button("import-confirm", "", "Bu yedeği yükle", false, "primary")}${button("close", "", "Vazgeç", false, "secondary")}</div>`,
   );
 });
-let lastFrame = 0;
+
+const movementKeys=new Set(['w','a','s','d','arrowup','arrowleft','arrowdown','arrowright']);
+document.addEventListener('keydown',e=>{
+  if(e.ctrlKey||e.metaKey||e.altKey||e.target.closest('input,select,textarea,[contenteditable="true"]'))return;
+  const key=e.key.toLowerCase();
+  if(view!=='garden'||$('dialog').open)return;
+  if(movementKeys.has(key)) {
+    e.preventDefault(); if(!keys.has(key)){tasks=[];action=null;N.stop(player);closeBubble();}keys.add(key);
+    $('movement-status').textContent='Bahçede geziniyor…';
+  } else if(key==='e'&&!e.repeat){e.preventDefault();nearestInteraction();}
+  else if(key==='escape'){cancelWalk();closeBubble();}
+});
+document.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
+window.addEventListener('blur',()=>{keys.clear();save();});
+document.addEventListener('visibilitychange',()=>{keys.clear();save();});
+window.addEventListener('pagehide',save);
+window.addEventListener('resize',positionBubble);
+window.addEventListener('scroll',positionBubble,{passive:true});
+canvas.addEventListener('click',e=>{
+  if(e.button!==0)return;
+  cancelWalk();closeBubble();canvas.focus({preventScroll:true});
+  const r=canvas.getBoundingClientRect(), p={x:(e.clientX-r.left)*640/r.width,y:(e.clientY-r.top)*360/r.height};
+  if(walkTo(p))$('movement-status').textContent='Seçtiğin yere gidiliyor…';
+});
+document.addEventListener('pointerdown',e=>{
+  if(gardenMenu!==null&&!e.target.closest('#garden-popover,.plot-hotspot,.customer-hotspot,.pond-hotspot,#garden-tools'))closeBubble();
+});
+let lastFrame=0;
 function frame(t) {
-  if (view === "garden" && !document.hidden && t - lastFrame > 90) {
-    drawScene(ctx, state, Date.now(), reduced);
-    lastFrame = t;
-  }
+  const dt=Math.min(.05,(t-lastFrame)/1000 || 0);lastFrame=t;
+  if(view==='garden'&&!document.hidden&&!$('dialog').open)updateWorld(dt);
+  if(view==='garden'&&!document.hidden)drawScene(ctx,state,Date.now(),reduced,worldState());
   requestAnimationFrame(frame);
 }
+setInterval(()=>{if(!document.hidden)save();},5000);
+
 setInterval(() => {
   if (document.hidden || view !== "garden") return;
   const now = Date.now();
@@ -663,7 +802,8 @@ setInterval(() => {
     ? `♧ Orman · ${seconds} sn`
     : "♧ Ormana çık";
   $("forage").disabled = seconds > 0;
-  if (reduced) drawScene(ctx, state, now, true);
+  document.querySelectorAll('[data-tip]').forEach(el=>el.textContent=V.tip(state,Number(el.dataset.tip)));
+  if (reduced) drawScene(ctx,state,now,true,worldState());
 }, 500);
 render();
 requestAnimationFrame(frame);
